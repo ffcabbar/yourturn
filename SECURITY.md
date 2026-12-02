@@ -8,7 +8,7 @@ Please do not open a public issue for a security problem. Use **Report a vulnera
 
 yourturn runs on your machine as you, started by your coding agent's hooks. It is worth knowing exactly what it does:
 
-- It edits `~/.claude/settings.json` and `~/.codex/hooks.json` only when you run `yourturn install` or `yourturn uninstall`, and only the `hooks` entries that run yourturn.
+- It edits `~/.claude/settings.json` and `~/.codex/hooks.json` only when you run `yourturn install` or `yourturn uninstall`, and only the `hooks` entries that run yourturn. It leaves a backup copy next to the file (`*.yourturn-backup`), which holds whatever the original held.
 - It reads the JSON an agent sends to a hook and uses two fields: `cwd` and `session_id`. It never reads your prompts, your code or the agent's answers.
 - It makes no network requests.
 - It runs these other programs, with fixed arguments: `terminal-notifier` or `osascript` on macOS, `notify-send` on Linux. Text is passed as arguments, never built into a script.
@@ -22,4 +22,7 @@ yourturn runs on your machine as you, started by your coding agent's hooks. It i
 
 ## Supply chain
 
-Releases are built by GitHub Actions from a tagged commit and published with trusted publishing: no long-lived npm or crates.io token is stored anywhere. npm packages carry provenance, so you can check which commit and workflow produced them. A release needs the maintainer's approval in the `release` environment.
+Binaries are built by GitHub Actions from the public source.
+
+- **0.1.0** was built by the Release workflow and then published by hand by the maintainer, with two-factor authentication. It carries no provenance.
+- **From 0.1.1 on**, releases are published by the workflow itself with trusted publishing: no long-lived npm or crates.io token is stored anywhere, npm packages carry provenance (so you can check which commit and workflow produced them), and each release needs the maintainer's approval in the `release` environment.

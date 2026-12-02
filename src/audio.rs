@@ -17,9 +17,7 @@ use rodio::{Decoder, DeviceSinkBuilder, Player};
 use crate::event::Event;
 
 /// File types we try to play when a folder is given.
-const EXTENSIONS: [&str; 9] = [
-    "mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "aiff", "aif",
-];
+const EXTENSIONS: [&str; 8] = ["mp3", "wav", "flac", "ogg", "oga", "m4a", "aiff", "aif"];
 
 /// How often the player checks whether it should stop.
 const TICK: Duration = Duration::from_millis(100);
@@ -221,6 +219,16 @@ fn note(frequency: f32, millis: u64) -> impl Source + Send + 'static {
         .fade_out(length)
         .fade_in(Duration::from_millis(8))
         .amplify(0.35)
+}
+
+/// Checks that a sound file can really be decoded, without playing it.
+/// A file can have the right name and still be unplayable (a damaged
+/// download, or a codec that is not built in such as Opus or ALAC).
+pub fn check_playable(path: &Path) -> Result<(), String> {
+    let file = File::open(path).map_err(|err| format!("cannot open {}: {err}", path.display()))?;
+    Decoder::try_from(file)
+        .map(|_| ())
+        .map_err(|err| format!("cannot play {}: {err}", path.display()))
 }
 
 /// Resolves what the user configured into one playable file.

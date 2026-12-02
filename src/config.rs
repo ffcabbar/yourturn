@@ -11,7 +11,7 @@ use crate::event::Event;
 use crate::paths;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// 0.0 (silent) to 1.0 (full volume).
     pub volume: f32,
@@ -22,6 +22,7 @@ pub struct Config {
     /// Play a sound.
     pub sound: bool,
     /// The sounds used everywhere, unless a project says otherwise.
+    #[serde(skip_serializing_if = "Sounds::is_empty")]
     pub sounds: Sounds,
     /// Sounds for specific project folders. Written as `[[project]]` in TOML.
     #[serde(rename = "project", skip_serializing_if = "Vec::is_empty")]
@@ -84,6 +85,15 @@ impl Sounds {
 }
 
 impl Config {
+    /// The volume as a safe number between 0 and 1.
+    pub fn volume(&self) -> f32 {
+        if self.volume.is_finite() {
+            self.volume.clamp(0.0, 1.0)
+        } else {
+            Config::default().volume
+        }
+    }
+
     /// Reads the config file. A missing file gives the defaults; a broken
     /// file is an error, so a typo is never silently ignored.
     pub fn load() -> Result<Config, String> {
@@ -220,6 +230,20 @@ mod tests {
             config().sound_for(Event::Done, "/work/application").0,
             Some("general.mp3")
         );
+    }
+
+    #[test]
+    fn a_misspelled_setting_is_an_error() {
+        let result: Result<Config, _> = toml::from_str("volumee = 0.2");
+        assert!(result.unwrap_err().to_string().contains("volumee"));
+    }
+
+    #[test]
+    fn a_nonsense_volume_falls_back_to_the_default() {
+        let config: Config = toml::from_str("volume = nan").unwrap();
+        assert_eq!(config.volume(), Config::default().volume);
+        let config: Config = toml::from_str("volume = 7").unwrap();
+        assert_eq!(config.volume(), 1.0);
     }
 
     #[test]

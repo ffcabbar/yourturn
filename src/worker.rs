@@ -81,7 +81,12 @@ fn detach(_command: &mut Command) {}
 /// Runs a job in this process: notify first, then play.
 pub fn run(job: &Job) -> Result<(), String> {
     let started = SystemTime::now();
-    let config = Config::load()?;
+    // A typo in the config file should not cost you the notification:
+    // say so in the log and carry on with the defaults.
+    let config = Config::load().unwrap_or_else(|err| {
+        log::write(&format!("{err}; using the default settings"));
+        Config::default()
+    });
 
     // The notification runs on its own thread so the sound starts right away.
     let notifier = config.notify.then(|| {
@@ -107,6 +112,7 @@ pub fn run(job: &Job) -> Result<(), String> {
 fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     let (configured, rule) = config.sound_for(job.event, &job.cwd);
     let default = audio::default_built_in(job.event);
+    let fallback = Sound::BuiltIn(default);
     let sound = match configured {
         // A built-in sound, chosen by name.
         Some(name) if audio::is_built_in(name) => {
@@ -140,9 +146,13 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
 
     log::write(&format!("playing {what} for {project:?}"));
     let max = (config.max_seconds > 0).then(|| Duration::from_secs(config.max_seconds));
-    let result = audio::play(&sound, config.volume.clamp(0.0, 1.0), max, || {
-        ticket.is_valid()
-    });
+    let volume = config.volume();
+    let mut result = audio::play(&sound, volume, max, || ticket.is_valid());
+    // A file that turns out to be unplayable should not mean silence either.
+    if let (Sound::File(_), Err(err)) = (&sound, &result) {
+        log::write(&format!("{err}; playing the default sound instead"));
+        result = audio::play(&fallback, volume, max, || ticket.is_valid());
+    }
     ticket.release();
 
     let outcome = result?;

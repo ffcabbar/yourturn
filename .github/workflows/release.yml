@@ -83,16 +83,24 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
+      # Every step below skips what is already done, so a run that failed
+      # halfway can simply be run again.
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --generate-notes
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --generate-notes
 
       # No tokens below. npm and crates.io each check that this run comes from
       # this repository, this workflow file and the "release" environment
       # (trusted publishing), then accept the upload. See RELEASING.md.
       - name: Publish to npm
         run: |
+          # Artifacts can lose the executable bit on the way here, and npm
+          # would then install a binary nobody can run.
+          chmod 755 dist/npm/*/bin/yourturn
+          for binary in dist/npm/*/bin/yourturn; do test -x "$binary"; done
           node npm/scripts/set-version.mjs
           publish() {
             name=$(node -p "require('./$1/package.json').name")
@@ -115,5 +123,10 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
         run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          if curl -fsS -A "yourturn-release" "https://crates.io/api/v1/crates/yourturn/$version" >/dev/null; then
+            echo "yourturn $version is already on crates.io, skipping"
+            exit 0
+          fi
           sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
           cargo publish --locked
