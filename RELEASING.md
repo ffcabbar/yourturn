@@ -1,49 +1,32 @@
 # Releasing
 
-Releases are published by GitHub Actions with **trusted publishing**: npm and crates.io verify that the upload comes from this repository's `release.yml` workflow running in the `release` environment. No registry token is stored in the repository.
+GitHub Actions builds the binaries. The maintainer publishes them by hand, from their own machine, with two-factor authentication. No npm or crates.io token is stored in the repository, and nothing reaches a registry without the maintainer approving it in the browser.
 
-## A normal release
+## Steps
 
-1. Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, run `node npm/scripts/set-version.mjs` so the npm package gets the same version, and add a section to `CHANGELOG.md`. Merge that through a pull request.
-2. Tag the merge commit and push the tag:
+1. **Bump the version.** Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, run `node npm/scripts/set-version.mjs` so the npm package gets the same version, and add a section to `CHANGELOG.md`. Merge that through a pull request.
+
+2. **Tag the merge commit.**
    ```bash
+   git checkout main && git pull
    git tag v0.2.0 && git push origin v0.2.0
    ```
-3. The **Release** workflow builds the binaries, then waits. Approve the `release` environment on the run's page.
-4. It creates the GitHub release and publishes to npm and crates.io. If it fails halfway, run it again: each step skips what is already published.
 
-To check that everything still builds without publishing anything, start the Release workflow by hand ("Run workflow"). It stops after the build.
+3. **Let CI build.** The **Release** workflow builds the binaries for macOS (arm64, x64) and Linux (x64, arm64), then waits. Approve the `release` environment on the run's page; it creates the GitHub release with the binaries attached.
 
-## One-time setup
+4. **Publish.** With the tag checked out and the run finished:
+   ```bash
+   git checkout v0.2.0
+   scripts/publish.sh
+   ```
+   The script downloads the binaries that run built, then publishes the four platform packages, the main `yourturn` package and the crate. npm asks you to approve each upload in the browser. For crates.io you need to be logged in (`cargo login`, with a token that has the `publish-update` scope).
 
-Version 0.1.0 was published this way on 2026-12-02. The trusted publishers below were then added for 0.1.1, the first release published by the workflow.
+   It skips whatever is already published, so if it stops halfway, run it again.
 
-Trusted publishing is configured per package, and a package must exist before it can be configured. So the very first version is published by hand, once:
+5. **Check.** `npm view yourturn version` and the crates.io page should show the new version. Install it somewhere and run `yourturn test`.
 
-1. Start the Release workflow by hand and download its artifacts (`gh run download <run-id> --dir dist`).
-2. Publish the four platform packages and then the main package with `npm publish --access public`, logged in with 2FA.
-3. Publish the crate with `cargo publish`, using a crates.io API token on your own machine (`cargo login`). Revoke the token afterwards.
+To check that everything still builds without releasing, start the Release workflow by hand ("Run workflow"). It stops after the build.
 
-Then add the trusted publisher on each registry:
+## Why not publish from CI
 
-**npm** — for each of `yourturn`, `@yourturn/darwin-arm64`, `@yourturn/darwin-x64`, `@yourturn/linux-arm64`, `@yourturn/linux-x64`: package page → Settings → Trusted publishing → GitHub Actions.
-
-| Field | Value |
-|---|---|
-| Organization or user | `ffcabbar` |
-| Repository | `yourturn` |
-| Workflow filename | `release.yml` |
-| Environment name | `release` |
-
-Allow `npm publish`. A new configuration expires if it is not used within two days, so add it shortly before the next release.
-
-**crates.io** — crate page → Settings → Trusted Publishing → Add → GitHub.
-
-| Field | Value |
-|---|---|
-| Repository owner | `ffcabbar` |
-| Repository name | `yourturn` |
-| Workflow filename | `release.yml` |
-| Environment | `release` |
-
-Adding a new platform package later means repeating the npm step for that package.
+npm and crates.io both support publishing straight from GitHub Actions. This project chooses not to: a release should need a person, a second factor and a deliberate command. CI still does the building, so the published binaries come from the tagged commit, not from a laptop.

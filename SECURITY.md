@@ -22,7 +22,4 @@ yourturn runs on your machine as you, started by your coding agent's hooks. It i
 
 ## Supply chain
 
-Binaries are built by GitHub Actions from the public source.
-
-- **0.1.0** was built by the Release workflow and then published by hand by the maintainer, with two-factor authentication. It carries no provenance.
-- **From 0.1.1 on**, releases are published by the workflow itself with trusted publishing: no long-lived npm or crates.io token is stored anywhere, npm packages carry provenance (so you can check which commit and workflow produced them), and each release needs the maintainer's approval in the `release` environment.
+Binaries are built by GitHub Actions from the tagged commit in this repository. The maintainer then publishes those binaries to npm and crates.io by hand, approving each upload with two-factor authentication. No registry token is stored in the repository or in CI, so a compromised workflow cannot publish a release.
