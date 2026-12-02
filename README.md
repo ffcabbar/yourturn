@@ -1,6 +1,10 @@
-# yourturn
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ffcabbar/yourturn/main/assets/logo.png" width="140" alt="yourturn logo">
+</p>
 
-**Your own sound when your AI coding agent stops and it is your turn.**
+<h1 align="center">yourturn</h1>
+
+<p align="center"><strong>Your own sound when your AI coding agent stops and it is your turn.</strong></p>
 
 You give Claude Code or Codex a task, switch to something else, and forget to check back. `yourturn` plays a sound and shows a notification the moment the agent is done or needs you.
 
@@ -19,6 +23,8 @@ yourturn sound done ~/Music/victory.mp3
 
 ## Features
 
+- **Works out of the box**: a chime when the agent is done, a knock when it needs you. Nothing to configure.
+- **Five built-in sounds** to pick by name: a lion, a gong, a rooster, applause and the Wilhelm scream.
 - **Your own audio files**: mp3, wav, flac, ogg (Vorbis), m4a (AAC) and aiff. Decoding is built in, so it behaves the same on every machine.
 - **A sound per project**: hear which agent finished.
 - **Songs work**: a long track plays in the background and fades out when you send your next prompt.
@@ -92,6 +98,18 @@ yourturn sound done ~/Music/blog.mp3 --project ~/code/blog
 ```
 
 A project sound applies to that folder and everything inside it. An event the project does not set uses the general sound.
+
+### Make your own from any clip
+
+Any mp3 works, so a line from a film, a goal commentary or two seconds of a song can be your "done" sound. With [ffmpeg](https://ffmpeg.org), cut the part you want out of a file you have:
+
+```bash
+# from 0:07 to 0:13 of clip.mp4, as an mp3
+ffmpeg -i clip.mp4 -ss 7 -to 13 -vn ~/Music/my-sound.mp3
+yourturn sound done ~/Music/my-sound.mp3
+```
+
+Sounds you add stay on your machine; yourturn never uploads anything.
 
 Want something else? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Sound_effects) and [Freesound](https://freesound.org) have many sounds under free licenses. The recorded built-in sounds come from there too; see [CREDITS.md](CREDITS.md).
 
