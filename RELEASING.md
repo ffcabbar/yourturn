@@ -4,7 +4,7 @@ Releases are published by GitHub Actions with **trusted publishing**: npm and cr
 
 ## A normal release
 
-1. Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, and add a section to `CHANGELOG.md`. Merge that through a pull request.
+1. Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, run `node npm/scripts/set-version.mjs` so the npm package gets the same version, and add a section to `CHANGELOG.md`. Merge that through a pull request. (If the npm version is not committed, the release stops: `cargo publish` refuses a changed working tree.)
 2. Tag the merge commit and push the tag:
    ```bash
    git tag v0.2.0 && git push origin v0.2.0
