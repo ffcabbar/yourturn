@@ -51,7 +51,7 @@ jobs:
           tar -C target/${{ matrix.target }}/release -czf dist/yourturn-${{ matrix.target }}.tar.gz yourturn
           node npm/scripts/platform-package.mjs ${{ matrix.npm }} target/${{ matrix.target }}/release/yourturn dist/npm/${{ matrix.npm }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.npm }}
           path: dist
