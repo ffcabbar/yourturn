@@ -1,6 +1,6 @@
 [package]
 name = "yourturn"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Your own sound when your AI coding agent stops and it is your turn. Works with Claude Code and Codex."
 license = "MIT"

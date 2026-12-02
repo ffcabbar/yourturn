@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-02)
 
 - `yourturn install` with no agent connects every agent found on the machine.
 - Five built-in sounds, chosen by name: `lion`, `gong`, `rooster`, `applause`, `scream` (sources in CREDITS.md).

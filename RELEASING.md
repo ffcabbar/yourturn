@@ -16,7 +16,7 @@ To check that everything still builds without publishing anything, start the Rel
 
 ## One-time setup
 
-Version 0.1.0 was published this way on 2026-12-02. What remains is adding the trusted publishers below before 0.1.1.
+Version 0.1.0 was published this way on 2026-12-02. The trusted publishers below were then added for 0.1.1, the first release published by the workflow.
 
 Trusted publishing is configured per package, and a package must exist before it can be configured. So the very first version is published by hand, once:
 

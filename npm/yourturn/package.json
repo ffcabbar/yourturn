@@ -1,6 +1,6 @@
 {
   "name": "yourturn",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Your own sound when your AI coding agent stops and it is your turn. Works with Claude Code and Codex.",
   "keywords": [
     "claude-code",
@@ -30,9 +30,9 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@yourturn/darwin-arm64": "0.1.0",
-    "@yourturn/darwin-x64": "0.1.0",
-    "@yourturn/linux-arm64": "0.1.0",
-    "@yourturn/linux-x64": "0.1.0"
+    "@yourturn/darwin-arm64": "0.1.1",
+    "@yourturn/darwin-x64": "0.1.1",
+    "@yourturn/linux-arm64": "0.1.1",
+    "@yourturn/linux-x64": "0.1.1"
   }
 }
