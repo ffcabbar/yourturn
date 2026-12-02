@@ -3,7 +3,7 @@
 ## 0.1.1 (unreleased)
 
 - `yourturn install` with no agent connects every agent found on the machine.
-- Twelve built-in sounds, chosen by name. Generated: `chime`, `knock`, `bell`, `ping`, `success`, `arcade`, `alarm`. Recorded: `lion`, `gong`, `rooster`, `applause`, `scream` (sources in CREDITS.md).
+- Five built-in sounds, chosen by name: `lion`, `gong`, `rooster`, `applause`, `scream` (sources in CREDITS.md).
 - System sounds by name too: `yourturn sound done glass`.
 - `yourturn sounds` lists both; `yourturn play <name>` plays one.
 

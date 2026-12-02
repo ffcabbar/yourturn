@@ -14,7 +14,7 @@ rust-version = "1.88"
 # copies inside npm/ and dist/.
 include = [
     "/src/**",
-    "/assets/**",
+    "/assets/sounds/**",
     "/Cargo.toml",
     "/Cargo.lock",
     "/README.md",

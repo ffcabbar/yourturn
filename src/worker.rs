@@ -116,14 +116,14 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     let sound = match configured {
         // A built-in sound, chosen by name.
         Some(name) if audio::is_built_in(name) => {
-            Sound::BuiltIn(audio::built_in(name).unwrap_or("chime"))
+            Sound::BuiltIn(audio::built_in(name).unwrap_or(default))
         }
         // A file, or a folder of files.
         Some(path) => match audio::pick_file(&paths::expand_tilde(path)) {
             Ok(file) => Sound::File(file),
             Err(err) => {
                 // A missing file should not mean silence.
-                log::write(&format!("{err}; playing a built-in sound instead"));
+                log::write(&format!("{err}; playing the default sound instead"));
                 Sound::BuiltIn(default)
             }
         },
@@ -131,7 +131,7 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     };
     let what = match &sound {
         Sound::File(path) => path.display().to_string(),
-        Sound::BuiltIn(name) => format!("built-in '{name}'"),
+        Sound::BuiltIn(name) => format!("the built-in {name}"),
     };
     let project = job.project();
     log::write(&format!("chose {what} ({rule}) for cwd={:?}", job.cwd));
@@ -150,7 +150,7 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     let mut result = audio::play(&sound, volume, max, || ticket.is_valid());
     // A file that turns out to be unplayable should not mean silence either.
     if let (Sound::File(_), Err(err)) = (&sound, &result) {
-        log::write(&format!("{err}; playing a built-in sound instead"));
+        log::write(&format!("{err}; playing the default sound instead"));
         result = audio::play(&fallback, volume, max, || ticket.is_valid());
     }
     ticket.release();
