@@ -40,7 +40,7 @@ The code is meant to be easy to read, also for people new to Rust.
 - **No async, no background service.** Plain processes and plain files.
 - **Small modules**, each with a comment at the top saying what it is for.
 - **Hooks are sacred.** `yourturn hook` must return fast, print nothing, and always exit 0. A bug there can stall or confuse someone's agent.
-- **Never bundle audio** you do not own. yourturn ships no sound files.
+- **Bundled audio needs a clear license.** Only public-domain or CC0 recordings, small (under about 50 KB), and listed in `CREDITS.md` with their source.
 
 ## Where things are
 

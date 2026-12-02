@@ -9,10 +9,19 @@ keywords = ["claude-code", "codex", "notification", "sound", "hooks"]
 categories = ["command-line-utilities", "development-tools", "multimedia::audio"]
 repository = "https://github.com/ffcabbar/yourturn"
 rust-version = "1.88"
-# Only the Rust sources go to crates.io. The leading slash anchors each
+# Only what the build needs goes to crates.io. The leading slash anchors each
 # pattern to the repository root; without it "README.md" also matches the
 # copies inside npm/ and dist/.
-include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = [
+    "/src/**",
+    "/assets/**",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/README.md",
+    "/LICENSE",
+    "/CREDITS.md",
+    "/CHANGELOG.md",
+]
 
 [dependencies]
 # Audio: decoding and playback happen inside the binary, no afplay/paplay needed.

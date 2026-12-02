@@ -4,12 +4,14 @@
 //! mp3, wav, flac, ogg, m4a and aiff behave the same on every platform.
 
 use std::fs::{self, File};
+use std::io::Cursor;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rodio::cpal::BufferSize;
-use rodio::source::{SineWave, Source};
+use rodio::source::{Function, SignalGenerator, Source};
 use rodio::stream::{DeviceSinkError, MixerDeviceSink};
 use rodio::{Decoder, DeviceSinkBuilder, Player};
 
@@ -20,6 +22,9 @@ const EXTENSIONS: [&str; 9] = [
     "mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "aiff", "aif",
 ];
 
+/// Sample rate of the generated built-in sounds.
+const SAMPLE_RATE: NonZero<u32> = NonZero::new(48_000).unwrap();
+
 /// How often the player checks whether it should stop.
 const TICK: Duration = Duration::from_millis(100);
 
@@ -27,8 +32,8 @@ const TICK: Duration = Duration::from_millis(100);
 pub enum Sound {
     /// A sound file chosen by the user.
     File(PathBuf),
-    /// The built-in chime, used when no file is configured.
-    Chime(Event),
+    /// One of the sounds yourturn generates itself, by name.
+    BuiltIn(&'static str),
 }
 
 /// How a sound ended.
@@ -66,9 +71,16 @@ pub fn play(
                 .map_err(|err| format!("cannot decode {}: {err}", path.display()))?;
             player.append(decoder);
         }
-        Sound::Chime(event) => {
-            for (frequency, millis) in chime_notes(*event) {
-                player.append(note(frequency, millis));
+        Sound::BuiltIn(name) => {
+            let recording = RECORDINGS.iter().find(|(recorded, _, _)| recorded == name);
+            if let Some((_, _, data)) = recording {
+                let decoder = Decoder::new(Cursor::new(*data))
+                    .map_err(|err| format!("cannot decode the built-in '{name}': {err}"))?;
+                player.append(decoder);
+            } else {
+                for (wave, frequency, millis) in built_in_notes(name) {
+                    player.append(note(wave, frequency, millis));
+                }
             }
         }
     }
@@ -132,24 +144,122 @@ fn fade_out(player: &Player, volume: f32) {
     player.stop();
 }
 
-/// The notes of the built-in chime, as (frequency in Hz, length in ms).
-fn chime_notes(event: Event) -> Vec<(f32, u64)> {
+/// The sounds yourturn generates itself, as (name, description). No audio
+/// data: they are a few notes each.
+const BUILT_IN: [(&str, &str); 7] = [
+    ("chime", "two rising notes (the default for done)"),
+    ("knock", "two short equal notes (the default for attention)"),
+    ("bell", "one long ringing note"),
+    ("ping", "a short high blip"),
+    ("success", "a quick rising major chord"),
+    ("arcade", "a retro game power-up"),
+    ("alarm", "two tones back and forth, hard to miss"),
+];
+
+/// Short recordings that ship inside the program, as (name, description,
+/// mp3 data). Where each one comes from is in CREDITS.md.
+const RECORDINGS: [(&str, &str, &[u8]); 5] = [
+    (
+        "lion",
+        "a lion's roar",
+        include_bytes!("../assets/sounds/lion.mp3"),
+    ),
+    (
+        "gong",
+        "a deep gong",
+        include_bytes!("../assets/sounds/gong.mp3"),
+    ),
+    (
+        "rooster",
+        "a rooster crowing",
+        include_bytes!("../assets/sounds/rooster.mp3"),
+    ),
+    (
+        "applause",
+        "a small crowd clapping",
+        include_bytes!("../assets/sounds/applause.mp3"),
+    ),
+    (
+        "scream",
+        "the Wilhelm scream from the movies",
+        include_bytes!("../assets/sounds/scream.mp3"),
+    ),
+];
+
+/// Every built-in sound, generated and recorded, as (name, description).
+pub fn built_in_sounds() -> Vec<(&'static str, &'static str)> {
+    let recorded = RECORDINGS.iter().map(|(name, about, _)| (*name, *about));
+    BUILT_IN.iter().copied().chain(recorded).collect()
+}
+
+/// The built-in sound list's own copy of `name`, if there is such a sound.
+pub fn built_in(name: &str) -> Option<&'static str> {
+    built_in_sounds()
+        .into_iter()
+        .map(|(built_in, _)| built_in)
+        .find(|built_in| *built_in == name)
+}
+
+/// The built-in sound used when nothing is configured for an event.
+pub fn default_built_in(event: Event) -> &'static str {
     match event {
-        // Two rising notes: "finished".
-        Event::Done | Event::Prompt => vec![(659.25, 140), (987.77, 420)],
-        // Two equal short notes: "hey, I need you".
-        Event::Attention => vec![(880.0, 130), (880.0, 260)],
+        Event::Attention => "knock",
+        Event::Done | Event::Prompt => "chime",
     }
 }
 
-/// One soft bell-like note: a sine wave that fades away.
-fn note(frequency: f32, millis: u64) -> impl Source + Send + 'static {
+/// True when `name` is one of the built-in sounds.
+pub fn is_built_in(name: &str) -> bool {
+    built_in(name).is_some()
+}
+
+/// The notes of a built-in sound, as (waveform, frequency in Hz, length in ms).
+fn built_in_notes(name: &str) -> Vec<(Function, f32, u64)> {
+    use Function::{Sine, Square, Triangle};
+    match name {
+        "knock" => vec![(Sine, 880.0, 130), (Sine, 880.0, 260)],
+        "bell" => vec![(Sine, 1046.5, 1400)],
+        "ping" => vec![(Sine, 1760.0, 180)],
+        "success" => vec![
+            (Triangle, 523.25, 110),
+            (Triangle, 659.25, 110),
+            (Triangle, 783.99, 110),
+            (Triangle, 1046.5, 420),
+        ],
+        "arcade" => vec![
+            (Square, 523.25, 70),
+            (Square, 659.25, 70),
+            (Square, 783.99, 70),
+            (Square, 1046.5, 70),
+            (Square, 1318.5, 70),
+            (Square, 1568.0, 260),
+        ],
+        "alarm" => vec![
+            (Square, 880.0, 160),
+            (Square, 660.0, 160),
+            (Square, 880.0, 160),
+            (Square, 660.0, 160),
+            (Square, 880.0, 160),
+            (Square, 660.0, 320),
+        ],
+        // "chime", and anything unknown.
+        _ => vec![(Sine, 659.25, 140), (Sine, 987.77, 420)],
+    }
+}
+
+/// One note that fades away, like a struck bell.
+fn note(wave: Function, frequency: f32, millis: u64) -> impl Source + Send + 'static {
     let length = Duration::from_millis(millis);
-    SineWave::new(frequency)
+    // Square waves sound much louder than sine waves at the same level.
+    let level = match wave {
+        Function::Square | Function::Sawtooth => 0.12,
+        Function::Sine | Function::Triangle => 0.35,
+    };
+    SignalGenerator::new(SAMPLE_RATE, frequency, wave)
         .take_duration(length)
         .fade_out(length)
         .fade_in(Duration::from_millis(8))
-        .amplify(0.35)
+        .amplify(level)
 }
 
 /// Resolves what the user configured into one playable file.
@@ -187,4 +297,44 @@ fn is_sound_file(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+}
+
+/// Sounds that come with the operating system, as (name, file).
+/// `yourturn sound done glass` can use them by name.
+pub fn system_sounds() -> Vec<(String, PathBuf)> {
+    let folders: &[&str] = if cfg!(target_os = "macos") {
+        &["~/Library/Sounds", "/System/Library/Sounds"]
+    } else if cfg!(target_os = "linux") {
+        &["/usr/share/sounds/freedesktop/stereo", "/usr/share/sounds"]
+    } else {
+        &[]
+    };
+
+    let mut sounds: Vec<(String, PathBuf)> = Vec::new();
+    for folder in folders {
+        let Ok(entries) = fs::read_dir(crate::paths::expand_tilde(folder)) else {
+            continue;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let Some(name) = path.file_stem().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let name = name.to_lowercase();
+            // An earlier folder wins, so your own sounds can replace system ones.
+            if path.is_file() && is_sound_file(&path) && !sounds.iter().any(|(n, _)| *n == name) {
+                sounds.push((name, path));
+            }
+        }
+    }
+    sounds.sort();
+    sounds
+}
+
+/// Finds a system sound by name, ignoring upper and lower case.
+pub fn find_system_sound(name: &str) -> Option<PathBuf> {
+    let name = name.to_lowercase();
+    system_sounds()
+        .into_iter()
+        .find(|(candidate, _)| *candidate == name)
+        .map(|(_, path)| path)
 }

@@ -106,20 +106,26 @@ pub fn run(job: &Job) -> Result<(), String> {
 
 fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     let (configured, rule) = config.sound_for(job.event, &job.cwd);
+    let fallback = Sound::BuiltIn(audio::default_built_in(job.event));
     let sound = match configured {
+        // A built-in sound, chosen by name.
+        Some(name) if audio::is_built_in(name) => {
+            Sound::BuiltIn(audio::built_in(name).unwrap_or("chime"))
+        }
+        // A file, or a folder of files.
         Some(path) => match audio::pick_file(&paths::expand_tilde(path)) {
             Ok(file) => Sound::File(file),
             Err(err) => {
-                // A missing file should not mean silence: fall back to the chime.
-                log::write(&format!("{err}; playing the built-in chime instead"));
-                Sound::Chime(job.event)
+                // A missing file should not mean silence.
+                log::write(&format!("{err}; playing a built-in sound instead"));
+                fallback
             }
         },
-        None => Sound::Chime(job.event),
+        None => fallback,
     };
     let what = match &sound {
         Sound::File(path) => path.display().to_string(),
-        Sound::Chime(_) => "the built-in chime".to_string(),
+        Sound::BuiltIn(name) => format!("built-in '{name}'"),
     };
     let project = job.project();
     log::write(&format!("chose {what} ({rule}) for cwd={:?}", job.cwd));
