@@ -6,6 +6,13 @@
 
 <p align="center"><strong>Your own sound when your AI coding agent stops and it is your turn.</strong></p>
 
+<p align="center">
+  <a href="https://github.com/ffcabbar/yourturn/actions/workflows/ci.yml"><img src="https://github.com/ffcabbar/yourturn/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/yourturn"><img src="https://img.shields.io/npm/v/yourturn" alt="npm"></a>
+  <a href="https://crates.io/crates/yourturn"><img src="https://img.shields.io/crates/v/yourturn" alt="crates.io"></a>
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
+</p>
+
 You give Claude Code or Codex a task, switch to something else, and forget to check back. `yourturn` plays a sound and shows a notification the moment the agent is done or needs you.
 
 Use any sound you like: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
@@ -27,7 +34,7 @@ yourturn sound done ~/Music/victory.mp3
 - **Five built-in sounds** to pick by name: a lion, a gong, a rooster, applause and the Wilhelm scream.
 - **Your own audio files**: mp3, wav, flac, ogg (Vorbis), m4a (AAC) and aiff. Decoding is built in, so it behaves the same on every machine.
 - **A sound per project**: hear which agent finished.
-- **Songs work**: a long track plays in the background and fades out when you send your next prompt.
+- **Songs work**: a long track plays in the background and fades out when you send your next prompt. By default a sound stops after 30 seconds; set `max_seconds = 0` to let it play to the end.
 - **Several agents at once**: sounds take turns instead of playing over each other.
 - **A folder of sounds**: point an event at a folder and it picks one at random.
 - **Desktop notification** with the agent and project name.
@@ -71,7 +78,7 @@ Check that it works:
 yourturn test
 ```
 
-You should hear two rising notes and see a notification.
+You should hear two rising notes and see a notification. Agent sessions that are already open normally pick the hooks up by themselves; if one stays silent, restart it.
 
 > Use `npm install -g`, not `npx`. The hooks point at the installed binary, and the `npx` cache is temporary. If you switch Node versions with nvm, fnm or volta, the global folder moves: run `yourturn install <agent>` again.
 
@@ -118,12 +125,12 @@ Want something else? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Cate
 | Command | What it does |
 |---|---|
 | `yourturn install [agent]` | Connect every agent found, or one (`claude`, `codex`) |
-| `yourturn uninstall <agent>` | Remove it again |
+| `yourturn uninstall [agent]` | Disconnect one agent, or all of them |
 | `yourturn sound <event> <path or name>` | Set a sound. Add `--here` or `--project <folder>` for one project |
 | `yourturn sounds` | List the built-in and system sounds you can use by name |
 | `yourturn test [event]` | Notify and play, as if an agent in this folder stopped |
 | `yourturn play <file or name>` | Just play a sound |
-| `yourturn stop` | Silence whatever is playing |
+| `yourturn stop` | Silence whatever yourturn is playing |
 | `yourturn status` | Show settings and recent activity |
 
 Events: `done` (the agent finished) and `attention` (the agent asks for permission or asks you a question).
@@ -185,8 +192,7 @@ yourturn's own files live in `~/.config/yourturn/` (settings, a log of hook call
 ## Uninstall
 
 ```bash
-yourturn uninstall claude
-yourturn uninstall codex
+yourturn uninstall                # disconnects every agent
 npm uninstall -g yourturn        # or: cargo uninstall yourturn
 rm -rf ~/.config/yourturn
 rm -f ~/.claude/settings.json.yourturn-backup ~/.codex/hooks.json.yourturn-backup

@@ -31,7 +31,7 @@ pub struct Config {
 
 /// A file, or a folder of files, per event.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Sounds {
     /// The agent finished and it is your turn.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -43,10 +43,35 @@ pub struct Sounds {
 
 /// Sounds for one project folder (and everything inside it).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Project {
     pub path: String,
-    #[serde(flatten)]
-    pub sounds: Sounds,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention: Option<String>,
+}
+
+impl Project {
+    pub fn get(&self, event: Event) -> Option<&str> {
+        match event {
+            Event::Done => self.done.as_deref(),
+            Event::Attention => self.attention.as_deref(),
+            Event::Prompt => None,
+        }
+    }
+
+    fn set(&mut self, event: Event, path: Option<String>) {
+        match event {
+            Event::Done => self.done = path,
+            Event::Attention => self.attention = path,
+            Event::Prompt => {}
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.done.is_none() && self.attention.is_none()
+    }
 }
 
 impl Default for Config {
@@ -120,7 +145,7 @@ impl Config {
     /// for this event, the general sound is used. No path means the chime.
     pub fn sound_for(&self, event: Event, cwd: &str) -> (Option<&str>, String) {
         if let Some(project) = self.project_for(cwd)
-            && let Some(path) = project.sounds.get(event)
+            && let Some(path) = project.get(event)
         {
             return (Some(path), format!("project {}", project.path));
         }
@@ -157,18 +182,18 @@ impl Config {
             .iter_mut()
             .find(|project| project.path == folder)
         {
-            Some(project) => project.sounds.set(event, path),
+            Some(project) => project.set(event, path),
             None => {
                 let mut project = Project {
                     path: folder.to_string(),
-                    sounds: Sounds::default(),
+                    ..Project::default()
                 };
-                project.sounds.set(event, path);
+                project.set(event, path);
                 self.projects.push(project);
             }
         }
         // A project with no sounds left has nothing to say.
-        self.projects.retain(|project| !project.sounds.is_empty());
+        self.projects.retain(|project| !project.is_empty());
     }
 }
 
@@ -236,6 +261,13 @@ mod tests {
     fn a_misspelled_setting_is_an_error() {
         let result: Result<Config, _> = toml::from_str("volumee = 0.2");
         assert!(result.unwrap_err().to_string().contains("volumee"));
+    }
+
+    #[test]
+    fn a_misspelled_sound_key_is_an_error_too() {
+        assert!(toml::from_str::<Config>("[sounds]\ndon = \"lion\"").is_err());
+        let project = "[[project]]\npath = \"/x\"\natention = \"gong\"";
+        assert!(toml::from_str::<Config>(project).is_err());
     }
 
     #[test]

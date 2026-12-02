@@ -118,11 +118,11 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
         Some(name) if audio::is_built_in(name) => {
             Sound::BuiltIn(audio::built_in(name).unwrap_or(default))
         }
-        // A file, or a folder of files.
-        Some(path) => match audio::pick_file(&paths::expand_tilde(path)) {
+        // A file, a folder of files, or the name of a system sound.
+        Some(path) => match resolve_file(path) {
             Ok(file) => Sound::File(file),
             Err(err) => {
-                // A missing file should not mean silence.
+                // A missing or damaged file should not mean silence.
                 log::write(&format!("{err}; playing the default sound instead"));
                 Sound::BuiltIn(default)
             }
@@ -175,4 +175,15 @@ fn notification_text(job: &Job) -> (String, String) {
         (_, false) => format!("Your turn in {project}."),
     };
     (title, body)
+}
+
+/// Turns a configured sound into one file that is known to play.
+fn resolve_file(configured: &str) -> Result<std::path::PathBuf, String> {
+    let path = paths::expand_tilde(configured);
+    let file = match audio::find_system_sound(configured) {
+        Some(system_sound) if !path.exists() => system_sound,
+        _ => audio::pick_file(&path)?,
+    };
+    audio::check_playable(&file)?;
+    Ok(file)
 }

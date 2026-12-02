@@ -222,13 +222,35 @@ fn note(frequency: f32, millis: u64) -> impl Source + Send + 'static {
 }
 
 /// Checks that a sound file can really be decoded, without playing it.
-/// A file can have the right name and still be unplayable (a damaged
-/// download, or a codec that is not built in such as Opus or ALAC).
+///
+/// A file can have the right name and still be unplayable: a damaged
+/// download, or a codec that is not built in (Opus, Apple Lossless). Some
+/// damaged files even crash the decoder, so the check runs where a crash is
+/// caught and reported as an ordinary error.
 pub fn check_playable(path: &Path) -> Result<(), String> {
     let file = File::open(path).map_err(|err| format!("cannot open {}: {err}", path.display()))?;
-    Decoder::try_from(file)
-        .map(|_| ())
-        .map_err(|err| format!("cannot play {}: {err}", path.display()))
+
+    // Keep the decoder's crash message off the screen while we test.
+    let old_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let outcome = std::panic::catch_unwind(|| {
+        // Decode the first second; a file that gets this far plays.
+        Decoder::try_from(file).map(|decoder| decoder.take(48_000).count())
+    });
+    std::panic::set_hook(old_hook);
+
+    match outcome {
+        Ok(Ok(samples)) if samples > 0 => Ok(()),
+        Ok(Ok(_)) => Err(format!(
+            "cannot play {}: it has no sound in it",
+            path.display()
+        )),
+        Ok(Err(err)) => Err(format!("cannot play {}: {err}", path.display())),
+        Err(_) => Err(format!(
+            "cannot play {}: the file is damaged",
+            path.display()
+        )),
+    }
 }
 
 /// Resolves what the user configured into one playable file.
