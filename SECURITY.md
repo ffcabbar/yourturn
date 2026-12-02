@@ -22,4 +22,4 @@ yourturn runs on your machine as you, started by your coding agent's hooks. It i
 
 ## Supply chain
 
-Releases are built by GitHub Actions from a tagged commit. npm packages are published with provenance, so you can check which commit and workflow produced them.
+Releases are built by GitHub Actions from a tagged commit and published with trusted publishing: no long-lived npm or crates.io token is stored anywhere. npm packages carry provenance, so you can check which commit and workflow produced them. A release needs the maintainer's approval in the `release` environment.

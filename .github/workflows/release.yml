@@ -66,7 +66,7 @@ jobs:
     environment: release
     permissions:
       contents: write # create the GitHub release
-      id-token: write # npm provenance
+      id-token: write # proves this run's identity to npm and crates.io
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,9 +77,10 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # npm trusted publishing needs Node 22.14+ and npm 11.5.1+.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - name: GitHub release
@@ -87,24 +88,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --generate-notes
 
-      - name: Publish platform packages to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          for dir in dist/npm/*/; do
-            npm publish "$dir" --access public --provenance
-          done
-
-      - name: Publish the main package to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # No tokens below. npm and crates.io each check that this run comes from
+      # this repository, this workflow file and the "release" environment
+      # (trusted publishing), then accept the upload. See RELEASING.md.
+      - name: Publish to npm
         run: |
           node npm/scripts/set-version.mjs
-          npm publish npm/yourturn --access public --provenance
+          publish() {
+            name=$(node -p "require('./$1/package.json').name")
+            version=$(node -p "require('./$1/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already published, skipping"
+            else
+              npm publish "./$1" --access public
+            fi
+          }
+          # Platform packages first, so the main package never points at
+          # binaries that are not there yet.
+          for dir in dist/npm/*/; do publish "${dir%/}"; done
+          publish npm/yourturn
+
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: crates
 
       - name: Publish to crates.io
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates.outputs.token }}
         run: |
           sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
           cargo publish --locked
