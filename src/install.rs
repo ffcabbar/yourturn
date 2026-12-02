@@ -75,6 +75,14 @@ pub fn find(name: &str) -> Result<&'static Agent, String> {
 }
 
 impl Agent {
+    /// True when the agent looks installed on this machine: the folder that
+    /// holds its settings exists.
+    pub fn is_present(&self) -> bool {
+        self.hooks_file()
+            .parent()
+            .is_some_and(|folder| folder.is_dir())
+    }
+
     pub fn hooks_file(&self) -> PathBuf {
         match std::env::var_os(self.file_override) {
             Some(path) => PathBuf::from(path),

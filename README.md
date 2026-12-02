@@ -7,7 +7,13 @@ You give Claude Code or Codex a task, switch to something else, and forget to ch
 Any sound file works: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
 
 ```bash
-yourturn install claude
+npm install -g yourturn
+yourturn install
+```
+
+That is all. From now on you hear a chime when an agent is done, and a different one when it needs you. No sound files to find, nothing to configure. When you want to, make it yours:
+
+```bash
 yourturn sound done ~/Music/victory.mp3
 ```
 
@@ -19,7 +25,7 @@ yourturn sound done ~/Music/victory.mp3
 - **Several agents at once**: sounds take turns instead of playing over each other.
 - **A folder of sounds**: point an event at a folder and it picks one at random.
 - **Desktop notification** with the agent and project name.
-- **One small binary** (about 2.5 MB). No Python, no `afplay`, no PowerShell, no background service.
+- **One small binary** (under 3 MB). No Python, no `afplay`, no PowerShell, no background service.
 
 | Agent | Finished | Asks for permission or asks you a question |
 |---|---|---|
@@ -45,9 +51,11 @@ cargo install yourturn
 Then connect your agents:
 
 ```bash
-yourturn install claude     # Claude Code
-yourturn install codex      # Codex
+yourturn install            # every agent found on this machine
+yourturn install claude     # or just one: claude, codex
 ```
+
+It works right away with built-in sounds; you do not have to pick one.
 
 **Codex only:** Codex runs a hook after you approve it. Type `/hooks` in the Codex CLI, or open Settings > Hooks in the Codex app, and trust the three yourturn hooks.
 
@@ -67,8 +75,14 @@ You should hear two rising notes and see a notification.
 yourturn sound done ~/Music/victory.mp3      # one file
 yourturn sound done ~/Music/done-songs       # a folder: random pick
 yourturn sound attention ~/Sounds/hey.wav    # when the agent needs you
-yourturn sound done default                  # back to the built-in chime
+yourturn sound done lion                     # a built-in sound
+yourturn sound done glass                    # a sound that comes with your system
+yourturn sound done default                  # back to the default
 ```
+
+Five sounds are built in and work on every machine: `lion`, `gong`, `rooster`, `applause` and `scream` (the Wilhelm scream).
+
+On macOS you can also use the system sounds by name (Glass, Funk, Hero, Submarine and more). `yourturn sounds` lists everything, and `yourturn play lion` lets you hear one first.
 
 A different sound per project:
 
@@ -79,17 +93,18 @@ yourturn sound done ~/Music/blog.mp3 --project ~/code/blog
 
 A project sound applies to that folder and everything inside it. An event the project does not set uses the general sound.
 
-Need sounds? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Sound_effects) and [Freesound](https://freesound.org) have many under free licenses. yourturn ships no audio files; the default is a chime it generates itself.
+Want something else? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Sound_effects) and [Freesound](https://freesound.org) have many sounds under free licenses. The recorded built-in sounds come from there too; see [CREDITS.md](CREDITS.md).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `yourturn install <agent>` | Add yourturn to an agent's hooks (`claude`, `codex`) |
+| `yourturn install [agent]` | Connect every agent found, or one (`claude`, `codex`) |
 | `yourturn uninstall <agent>` | Remove it again |
-| `yourturn sound <event> <path>` | Set a sound. Add `--here` or `--project <folder>` for one project |
+| `yourturn sound <event> <path or name>` | Set a sound. Add `--here` or `--project <folder>` for one project |
+| `yourturn sounds` | List the built-in and system sounds you can use by name |
 | `yourturn test [event]` | Notify and play, as if an agent in this folder stopped |
-| `yourturn play <file>` | Just play a file |
+| `yourturn play <file or name>` | Just play a sound |
 | `yourturn stop` | Silence whatever is playing |
 | `yourturn status` | Show settings and recent activity |
 

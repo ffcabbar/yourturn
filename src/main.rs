@@ -26,14 +26,17 @@ const HELP: &str = "\
 yourturn - your own sound when your AI coding agent stops
 
 USAGE
-  yourturn install <agent>               add yourturn to an agent's hooks
-  yourturn uninstall <agent>             remove it again
+  yourturn install                       connect every agent found on this machine
+  yourturn install <agent>               connect one agent
+  yourturn uninstall <agent>             disconnect it again
   yourturn sound <event> <path>          use a file, or a folder of files, everywhere
+  yourturn sound <event> <name>          use a built-in or system sound by name
+  yourturn sounds                        list the sounds you can use by name
   yourturn sound <event> <path> --here   use it only for the project in this folder
   yourturn sound <event> <path> --project <folder>
   yourturn sound <event> default         go back to the built-in chime
   yourturn test [event]                  notify and play, as if an agent in this folder stopped
-  yourturn play <file>                   just play a file
+  yourturn play <file or name>           just play a sound
   yourturn stop                          silence whatever is playing
   yourturn status                        show settings and recent activity
 
@@ -94,13 +97,8 @@ fn run(args: &[&str]) -> Result<(), String> {
         [] | ["help"] | ["--help"] | ["-h"] => print!("{HELP}"),
         ["--version"] | ["-V"] => println!("yourturn {}", env!("CARGO_PKG_VERSION")),
 
-        ["install", agent] => {
-            let agent = install::find(agent)?;
-            println!("{}", agent.install()?);
-            if let Some(next_step) = agent.next_step {
-                println!("\nOne more step: {next_step}");
-            }
-        }
+        ["install"] => install_all()?,
+        ["install", agent] => install_one(install::find(agent)?)?,
         ["uninstall", agent] => println!("{}", install::find(agent)?.uninstall()?),
 
         ["sound", event, path] => set_sound(event, path, None)?,
@@ -109,19 +107,29 @@ fn run(args: &[&str]) -> Result<(), String> {
             set_sound(event, path, Some(&absolute(folder)?))?
         }
 
+        ["sounds"] => list_sounds(),
+
         ["test"] => test(Event::Done)?,
         ["test", event] => test(parse_event(event)?)?,
 
-        ["play", file] => {
+        ["play", sound] => {
             let config = Config::load()?;
-            let file = audio::pick_file(&paths::expand_tilde(file))?;
-            println!("Playing {} (Ctrl-C to stop)", file.display());
-            audio::play(
-                &Sound::File(file),
-                config.volume.clamp(0.0, 1.0),
-                None,
-                || true,
-            )?;
+            let volume = config.volume.clamp(0.0, 1.0);
+            let sound = if !paths::expand_tilde(sound).exists() && audio::is_built_in(sound) {
+                Sound::BuiltIn(
+                    audio::built_in(sound).unwrap_or(audio::default_built_in(Event::Done)),
+                )
+            } else if !paths::expand_tilde(sound).exists()
+                && let Some(file) = audio::find_system_sound(sound)
+            {
+                Sound::File(file)
+            } else {
+                Sound::File(audio::pick_file(&paths::expand_tilde(sound))?)
+            };
+            if let Sound::File(file) = &sound {
+                println!("Playing {} (Ctrl-C to stop)", file.display());
+            }
+            audio::play(&sound, volume, None, || true)?;
         }
 
         ["stop"] => {
@@ -165,6 +173,51 @@ fn absolute(path: &str) -> Result<String, String> {
     Ok(paths::real_path(&full).to_string_lossy().into_owned())
 }
 
+fn install_one(agent: &install::Agent) -> Result<(), String> {
+    println!("{}", agent.install()?);
+    if let Some(next_step) = agent.next_step {
+        println!("  One more step: {next_step}");
+    }
+    Ok(())
+}
+
+/// `yourturn install` with no agent: every agent found on this machine.
+fn install_all() -> Result<(), String> {
+    let present: Vec<&install::Agent> = install::AGENTS
+        .iter()
+        .filter(|agent| agent.is_present())
+        .collect();
+    if present.is_empty() {
+        return Err("found neither Claude Code nor Codex on this machine. \
+                    To install anyway: yourturn install claude"
+            .to_string());
+    }
+    for agent in present {
+        install_one(agent)?;
+    }
+    println!("\nTry it: yourturn test");
+    Ok(())
+}
+
+fn list_sounds() {
+    println!("Built in (work everywhere):");
+    for (name, description) in audio::built_in_sounds() {
+        println!("  {name:<10} {description}");
+    }
+
+    let system = audio::system_sounds();
+    if !system.is_empty() {
+        println!("\nFrom your system:");
+        for (name, path) in system {
+            println!("  {name:<10} {}", path.display());
+        }
+    }
+
+    println!("\nUse one by name:  yourturn sound done lion");
+    println!("Hear one first:   yourturn play lion");
+    println!("Or use your own:  yourturn sound done ~/Music/song.mp3");
+}
+
 /// `project` is the project folder, or `None` for the general sound.
 fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), String> {
     let event = parse_event(event)?;
@@ -172,8 +225,22 @@ fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), Strin
 
     let (sound, description) = if path == "default" {
         (None, "the default".to_string())
+    } else if !paths::expand_tilde(path).exists() && audio::is_built_in(path) {
+        // One of the sounds yourturn generates itself.
+        (Some(path.to_string()), format!("the built-in {path}"))
+    } else if !paths::expand_tilde(path).exists()
+        && let Some(file) = audio::find_system_sound(path)
+    {
+        // Not a file or folder, but the name of a sound the system ships.
+        let full = file.to_string_lossy().into_owned();
+        (Some(full.clone()), full)
     } else {
         let full = absolute(path)?;
+        if !Path::new(&full).exists() {
+            return Err(format!(
+                "'{path}' is not a file, a folder, or a system sound name (see: yourturn sounds)"
+            ));
+        }
         audio::pick_file(Path::new(&full))?; // fails early if nothing playable is there
         let kind = if Path::new(&full).is_dir() {
             "a random file from "
@@ -212,7 +279,7 @@ fn test(event: Event) -> Result<(), String> {
 
 fn status() -> Result<(), String> {
     let config = Config::load()?;
-    let describe = |path: Option<&str>| path.unwrap_or("built-in chime").to_string();
+    let describe = |path: Option<&str>| path.unwrap_or("built-in (default)").to_string();
 
     println!("Config      {}", paths::config_file().display());
     println!("  sound     {}", if config.sound { "on" } else { "off" });
