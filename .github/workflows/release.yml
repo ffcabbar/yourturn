@@ -24,7 +24,7 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04, npm: linux-x64 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm, npm: linux-arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -68,7 +68,7 @@ jobs:
       contents: write # create the GitHub release
       id-token: write # proves this run's identity to npm and crates.io
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
