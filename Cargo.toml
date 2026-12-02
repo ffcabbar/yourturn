@@ -36,7 +36,9 @@ rodio = { version = "0.23.0", default-features = false, features = [
 ] }
 # Config file (TOML) and agent settings (JSON).
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+# preserve_order keeps the user's key order; arbitrary_precision keeps their
+# numbers exactly as written, however large.
+serde_json = { version = "1.0.154", features = ["preserve_order", "arbitrary_precision"] }
 toml = "1.2.3"
 # Only used for setsid(), so the player keeps running after the hook returns.
 libc = "0.2.191"

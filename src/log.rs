@@ -22,7 +22,11 @@ pub fn write(message: &str) {
     }
 
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = writeln!(file, "{} {message}", timestamp());
+        // One write per line, so lines from several processes do not mix.
+        // Some error messages span several lines; keep each entry on one.
+        let message = message.split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = format!("{} {message}\n", timestamp());
+        let _ = file.write_all(line.as_bytes());
     }
 }
 

@@ -7,6 +7,16 @@
 - System sounds by name too: `yourturn sound done glass`.
 - `yourturn sounds` lists both; `yourturn play <name>` plays one.
 
+Fixes, found by an independent audit of 0.1.0:
+
+- `uninstall` removed whole hook groups, including commands that were not yourturn's. It now removes only its own commands.
+- `install` replaced a linked settings file with a regular file, and overwrote a read-only one. The link is now kept and a read-only file is refused.
+- Large numbers in a settings file lost precision, and empty hook lists were removed. Both are now kept; install followed by uninstall gives back the same file.
+- `uninstall` rewrote, and backed up, a file that had no yourturn hooks in it.
+- A sound file that could not be decoded meant silence. `yourturn sound` now rejects it, and a hook falls back to a built-in sound.
+- A broken config file disabled sound and notification. Hooks now carry on with the defaults, and a misspelled setting is reported.
+- A hook called with unexpected arguments printed an error and failed. It now stays quiet.
+
 ## 0.1.0 (2026-12-02)
 
 First version.

@@ -4,17 +4,19 @@ Releases are published by GitHub Actions with **trusted publishing**: npm and cr
 
 ## A normal release
 
-1. Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, run `node npm/scripts/set-version.mjs` so the npm package gets the same version, and add a section to `CHANGELOG.md`. Merge that through a pull request. (If the npm version is not committed, the release stops: `cargo publish` refuses a changed working tree.)
+1. Update `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, run `node npm/scripts/set-version.mjs` so the npm package gets the same version, and add a section to `CHANGELOG.md`. Merge that through a pull request.
 2. Tag the merge commit and push the tag:
    ```bash
    git tag v0.2.0 && git push origin v0.2.0
    ```
 3. The **Release** workflow builds the binaries, then waits. Approve the `release` environment on the run's page.
-4. It creates the GitHub release and publishes to npm and crates.io.
+4. It creates the GitHub release and publishes to npm and crates.io. If it fails halfway, run it again: each step skips what is already published.
 
 To check that everything still builds without publishing anything, start the Release workflow by hand ("Run workflow"). It stops after the build.
 
-## One-time setup (already needed for the first release)
+## One-time setup
+
+Version 0.1.0 was published this way on 2026-12-02. What remains is adding the trusted publishers below before 0.1.1.
 
 Trusted publishing is configured per package, and a package must exist before it can be configured. So the very first version is published by hand, once:
 

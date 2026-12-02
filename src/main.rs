@@ -52,7 +52,12 @@ Settings live in ~/.config/yourturn/config.toml
 ";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // `args_os` instead of `args`: an argument that is not valid text must
+    // not crash a hook.
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
     let args: Vec<&str> = args.iter().map(|arg| arg.as_str()).collect();
 
     // The two commands agents and yourturn itself run. They never print and
@@ -63,6 +68,11 @@ fn main() -> ExitCode {
                 Some(event) => hook::run(agent, event),
                 None => log::write(&format!("hook {agent}: unknown event '{event}'")),
             }
+            return ExitCode::SUCCESS;
+        }
+        // Any other shape of hook call is still a hook: stay quiet.
+        ["hook", rest @ ..] => {
+            log::write(&format!("hook called with unexpected arguments: {rest:?}"));
             return ExitCode::SUCCESS;
         }
         ["__worker", event, agent, cwd, session] => {
@@ -114,7 +124,7 @@ fn run(args: &[&str]) -> Result<(), String> {
 
         ["play", sound] => {
             let config = Config::load()?;
-            let volume = config.volume.clamp(0.0, 1.0);
+            let volume = config.volume();
             let sound = if !paths::expand_tilde(sound).exists() && audio::is_built_in(sound) {
                 Sound::BuiltIn(audio::built_in(sound).unwrap_or("chime"))
             } else if !paths::expand_tilde(sound).exists()
@@ -239,7 +249,12 @@ fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), Strin
                 "'{path}' is not a file, a folder, or a system sound name (see: yourturn sounds)"
             ));
         }
-        audio::pick_file(Path::new(&full))?; // fails early if nothing playable is there
+        // Fail now, with a clear message, instead of staying silent later.
+        if Path::new(&full).is_dir() {
+            audio::pick_file(Path::new(&full))?;
+        } else {
+            audio::check_playable(Path::new(&full))?;
+        }
         let kind = if Path::new(&full).is_dir() {
             "a random file from "
         } else {

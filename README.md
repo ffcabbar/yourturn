@@ -4,7 +4,7 @@
 
 You give Claude Code or Codex a task, switch to something else, and forget to check back. `yourturn` plays a sound and shows a notification the moment the agent is done or needs you.
 
-Any sound file works: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
+Use any sound you like: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
 
 ```bash
 npm install -g yourturn
@@ -19,7 +19,7 @@ yourturn sound done ~/Music/victory.mp3
 
 ## Features
 
-- **Any audio file**: mp3, wav, flac, ogg, m4a, aiff. Decoding is built in, so it behaves the same on every machine.
+- **Your own audio files**: mp3, wav, flac, ogg (Vorbis), m4a (AAC) and aiff. Decoding is built in, so it behaves the same on every machine.
 - **A sound per project**: hear which agent finished.
 - **Songs work**: a long track plays in the background and fades out when you send your next prompt.
 - **Several agents at once**: sounds take turns instead of playing over each other.
@@ -132,6 +132,8 @@ path = "/Users/you/code/shop"
 done = "/Users/you/Music/shop.mp3"
 ```
 
+`yourturn sound` rewrites this file, so comments you add to it are not kept. A misspelled setting is reported by `yourturn status`; hooks then carry on with the defaults.
+
 ## How it works
 
 Agents have hook systems: they run a command when something happens. `yourturn install` registers a few hooks:
@@ -151,7 +153,7 @@ Only one player uses the speakers at a time. A player that finds them busy waits
 - **Claude Code:** four entries under `hooks` in `~/.claude/settings.json`.
 - **Codex:** three entries under `hooks` in `~/.codex/hooks.json`.
 
-Everything else in those files is left exactly as it was. Before its first change yourturn writes a backup next to the file (`*.yourturn-backup`). That backup is a full copy, so treat it like the original if your settings hold secrets.
+Every other setting in those files is kept, in the same order, and only yourturn's own hook commands are ever removed. The file is written back as standard JSON, so its indentation may change. Before yourturn is first added it writes a backup next to the file (`*.yourturn-backup`). That backup is a full copy, so treat it like the original if your settings hold secrets.
 
 yourturn's own files live in `~/.config/yourturn/` (settings, a log of hook calls, and small state files). It makes no network requests and collects nothing.
 
@@ -162,6 +164,7 @@ yourturn's own files live in `~/.config/yourturn/` (settings, a log of hook call
 - **No sound from Codex:** trust the hooks (see Install).
 - **It stopped working after a Node upgrade:** run `yourturn install <agent>` again; `yourturn status` tells you when a hook points at a missing file.
 - **Wrong sound for a project:** compare the `cwd` in the log with the project folder you set.
+- **A file will not play:** `yourturn sound` tells you when it cannot decode a file. Opus and Apple Lossless are not supported; convert the file to mp3.
 - **No notification on macOS:** allow notifications for Script Editor in System Settings > Notifications. Installing `terminal-notifier` makes yourturn use that instead.
 
 ## Uninstall
@@ -171,6 +174,7 @@ yourturn uninstall claude
 yourturn uninstall codex
 npm uninstall -g yourturn        # or: cargo uninstall yourturn
 rm -rf ~/.config/yourturn
+rm -f ~/.claude/settings.json.yourturn-backup ~/.codex/hooks.json.yourturn-backup
 ```
 
 ## Roadmap
