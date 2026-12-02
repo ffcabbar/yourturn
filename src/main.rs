@@ -28,7 +28,7 @@ yourturn - your own sound when your AI coding agent stops
 USAGE
   yourturn install                       connect every agent found on this machine
   yourturn install <agent>               connect one agent
-  yourturn uninstall <agent>             disconnect it again
+  yourturn uninstall [agent]             disconnect one agent, or all of them
   yourturn sound <event> <path>          use a file, or a folder of files, everywhere
   yourturn sound <event> <name>          use a built-in or system sound by name
   yourturn sounds                        list the sounds you can use by name
@@ -92,6 +92,14 @@ fn main() -> ExitCode {
         _ => {}
     }
 
+    // `yourturn sounds | head -1` closes our output early. Let that end the
+    // program quietly, as other command-line tools do, instead of crashing.
+    #[cfg(unix)]
+    // SAFETY: resets one signal to its default before any thread is started.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -109,6 +117,11 @@ fn run(args: &[&str]) -> Result<(), String> {
 
         ["install"] => install_all()?,
         ["install", agent] => install_one(install::find(agent)?)?,
+        ["uninstall"] => {
+            for agent in install::AGENTS.iter().filter(|agent| agent.is_installed()) {
+                println!("{}", agent.uninstall()?);
+            }
+        }
         ["uninstall", agent] => println!("{}", install::find(agent)?.uninstall()?),
 
         ["sound", event, path] => set_sound(event, path, None)?,
@@ -139,7 +152,13 @@ fn run(args: &[&str]) -> Result<(), String> {
             if let Sound::File(file) = &sound {
                 println!("Playing {} (Ctrl-C to stop)", file.display());
             }
-            audio::play(&sound, volume, None, || true)?;
+            // Take the speakers like a hook sound does, so this waits its
+            // turn and `yourturn stop` silences it.
+            if let Some(ticket) = speakers::claim("", std::time::SystemTime::now())? {
+                let result = audio::play(&sound, volume, None, || ticket.is_valid());
+                ticket.release();
+                result?;
+            }
         }
 
         ["stop"] => {
@@ -317,7 +336,7 @@ fn status() -> Result<(), String> {
         println!();
         println!("Project     {}", project.path);
         for event in [Event::Done, Event::Attention] {
-            if let Some(path) = project.sounds.get(event) {
+            if let Some(path) = project.get(event) {
                 println!("  {:<9} {path}", event.name());
             }
         }

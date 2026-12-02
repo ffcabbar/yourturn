@@ -85,10 +85,16 @@ impl Agent {
     }
 
     pub fn hooks_file(&self) -> PathBuf {
-        match std::env::var_os(self.file_override) {
-            Some(path) => PathBuf::from(path),
-            None => paths::home().join(self.file),
+        if let Some(path) = std::env::var_os(self.file_override) {
+            return PathBuf::from(path);
         }
+        // Codex keeps its files in $CODEX_HOME when that is set.
+        if self.name == "codex"
+            && let Some(codex_home) = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty())
+        {
+            return PathBuf::from(codex_home).join("hooks.json");
+        }
+        paths::home().join(self.file)
     }
 
     pub fn install(&self) -> Result<String, String> {
@@ -242,8 +248,10 @@ impl Agent {
         let rest = command.strip_prefix('"')?;
         let (binary, rest) = rest.split_once('"')?;
         let event = rest.strip_prefix(&format!(" hook {} ", self.name))?;
-        let program = Path::new(binary).file_stem()?.to_str()?;
-        (program == "yourturn" && Event::parse(event).is_some()).then_some(binary)
+        // The whole file name, not just its stem: `yourturn.sh` is not us.
+        let program = Path::new(binary).file_name()?.to_str()?;
+        let is_yourturn = program == "yourturn" || program == "yourturn.exe";
+        (is_yourturn && Event::parse(event).is_some()).then_some(binary)
     }
 
     /// Removes our commands, then whatever that left empty: a group with no
@@ -422,12 +430,16 @@ mod tests {
         stop.push(json!({ "hooks": [
             { "type": "command", "command": "~/bin/yourturn-logger.sh hook claude log" }
         ] }));
+        stop.push(json!({ "hooks": [
+            { "type": "command", "command": "\"/x/yourturn.sh\" hook claude done" }
+        ] }));
         fs::write(&file, settings.to_string()).unwrap();
 
         assert!(claude().uninstall_from(&file).unwrap());
         let text = fs::read_to_string(&file).unwrap();
         assert!(text.contains("say mine"));
         assert!(text.contains("yourturn-logger.sh"));
+        assert!(text.contains("/x/yourturn.sh"));
         assert!(!text.contains(EXE));
     }
 
