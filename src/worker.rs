@@ -1,0 +1,162 @@
+//! The worker: the part that actually notifies and plays.
+//!
+//! A hook must return immediately, but a song can last minutes. So the hook
+//! starts this worker as a separate, detached process and exits.
+
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, SystemTime};
+
+use crate::audio::{self, Sound};
+use crate::config::Config;
+use crate::event::Event;
+use crate::{hook, log, notify, paths, speakers};
+
+/// One event to announce.
+pub struct Job {
+    pub event: Event,
+    /// Short agent name: "claude" or "codex".
+    pub agent: String,
+    /// The folder the agent works in, or empty when unknown.
+    pub cwd: String,
+    /// The agent's session id, or empty when unknown.
+    pub session: String,
+}
+
+impl Job {
+    /// The project's folder name, used in notifications and the log.
+    pub fn project(&self) -> String {
+        Path::new(&self.cwd)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+}
+
+/// Starts a detached worker process and returns without waiting for it.
+pub fn spawn(job: &Job) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|err| format!("cannot find myself: {err}"))?;
+
+    let mut command = Command::new(exe);
+    command
+        .args([
+            "__worker",
+            job.event.name(),
+            &job.agent,
+            &job.cwd,
+            &job.session,
+        ])
+        // The agent waits while anything holds the hook's output pipes open,
+        // so the worker must not inherit them.
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+    detach(&mut command);
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| format!("cannot start the player: {err}"))
+}
+
+/// Puts the child in its own session, so it survives when the hook's process
+/// group is cleaned up after the hook returns.
+#[cfg(unix)]
+fn detach(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: the closure runs in the child between fork and exec. It only
+    // calls setsid(), which is async-signal-safe and touches no shared memory.
+    unsafe {
+        command.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
+}
+
+#[cfg(not(unix))]
+fn detach(_command: &mut Command) {}
+
+/// Runs a job in this process: notify first, then play.
+pub fn run(job: &Job) -> Result<(), String> {
+    let started = SystemTime::now();
+    let config = Config::load()?;
+
+    // The notification runs on its own thread so the sound starts right away.
+    let notifier = config.notify.then(|| {
+        let (title, body) = notification_text(job);
+        thread::spawn(move || match notify::send(&title, &body) {
+            Ok(how) => log::write(&format!("notified via {how}")),
+            Err(err) => log::write(&format!("notification failed: {err}")),
+        })
+    });
+
+    let played = if config.sound {
+        play(job, &config, started)
+    } else {
+        Ok(())
+    };
+
+    if let Some(notifier) = notifier {
+        let _ = notifier.join();
+    }
+    played
+}
+
+fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
+    let (configured, rule) = config.sound_for(job.event, &job.cwd);
+    let sound = match configured {
+        Some(path) => match audio::pick_file(&paths::expand_tilde(path)) {
+            Ok(file) => Sound::File(file),
+            Err(err) => {
+                // A missing file should not mean silence: fall back to the chime.
+                log::write(&format!("{err}; playing the built-in chime instead"));
+                Sound::Chime(job.event)
+            }
+        },
+        None => Sound::Chime(job.event),
+    };
+    let what = match &sound {
+        Sound::File(path) => path.display().to_string(),
+        Sound::Chime(_) => "the built-in chime".to_string(),
+    };
+    let project = job.project();
+    log::write(&format!("chose {what} ({rule}) for cwd={:?}", job.cwd));
+
+    // Wait for our turn on the speakers.
+    let Some(ticket) = speakers::claim(&job.session, started)? else {
+        log::write(&format!(
+            "skipped {what} for {project:?}: a prompt was sent first"
+        ));
+        return Ok(());
+    };
+
+    log::write(&format!("playing {what} for {project:?}"));
+    let max = (config.max_seconds > 0).then(|| Duration::from_secs(config.max_seconds));
+    let result = audio::play(&sound, config.volume.clamp(0.0, 1.0), max, || {
+        ticket.is_valid()
+    });
+    ticket.release();
+
+    let outcome = result?;
+    log::write(&format!("playback ended for {project:?}: {outcome:?}"));
+    Ok(())
+}
+
+fn notification_text(job: &Job) -> (String, String) {
+    let agent = hook::display_name(&job.agent);
+    let project = job.project();
+
+    let title = match job.event {
+        Event::Attention => format!("{agent} needs you"),
+        Event::Done | Event::Prompt => format!("{agent} is done"),
+    };
+    let body = match (job.event, project.is_empty()) {
+        (Event::Attention, true) => "Waiting for your answer.".to_string(),
+        (Event::Attention, false) => format!("Waiting for your answer in {project}."),
+        (_, true) => "Your turn.".to_string(),
+        (_, false) => format!("Your turn in {project}."),
+    };
+    (title, body)
+}

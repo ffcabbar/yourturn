@@ -1,0 +1,35 @@
+[package]
+name = "yourturn"
+version = "0.1.0"
+edition = "2024"
+description = "Your own sound when your AI coding agent stops and it is your turn. Works with Claude Code and Codex."
+license = "MIT"
+readme = "README.md"
+keywords = ["claude-code", "codex", "notification", "sound", "hooks"]
+categories = ["command-line-utilities", "development-tools", "multimedia::audio"]
+repository = "https://github.com/ffcabbar/yourturn"
+rust-version = "1.88"
+# Only the Rust sources go to crates.io.
+include = ["src/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[dependencies]
+# Audio: decoding and playback happen inside the binary, no afplay/paplay needed.
+rodio = { version = "0.23.0", default-features = false, features = [
+    "playback",
+    "mp3",
+    "wav",
+    "flac",
+    "vorbis",
+    "mp4",
+    "symphonia-aiff",
+] }
+# Config file (TOML) and agent settings (JSON).
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = "1.2.3"
+# Only used for setsid(), so the player keeps running after the hook returns.
+libc = "0.2.191"
+
+[profile.release]
+strip = true
+lto = true

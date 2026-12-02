@@ -1,0 +1,6 @@
+/target
+/dist
+node_modules
+npm/yourturn/README.md
+npm/yourturn/LICENSE
+.DS_Store

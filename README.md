@@ -1,0 +1,170 @@
+# yourturn
+
+**Your own sound when your AI coding agent stops and it is your turn.**
+
+You give Claude Code or Codex a task, switch to something else, and forget to check back. `yourturn` plays a sound and shows a notification the moment the agent is done or needs you.
+
+Any sound file works: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
+
+```bash
+yourturn install claude
+yourturn sound done ~/Music/victory.mp3
+```
+
+## Features
+
+- **Any audio file**: mp3, wav, flac, ogg, m4a, aiff. Decoding is built in, so it behaves the same on every machine.
+- **A sound per project**: hear which agent finished.
+- **Songs work**: a long track plays in the background and fades out when you send your next prompt.
+- **Several agents at once**: sounds take turns instead of playing over each other.
+- **A folder of sounds**: point an event at a folder and it picks one at random.
+- **Desktop notification** with the agent and project name.
+- **One small binary** (about 2.5 MB). No Python, no `afplay`, no PowerShell, no background service.
+
+| Agent | Finished | Asks for permission or asks you a question |
+|---|---|---|
+| Claude Code | yes | yes |
+| Codex (CLI and app) | yes | yes |
+
+Tested on macOS. Linux is untested. Windows is not supported yet.
+
+## Install
+
+With npm (downloads a prebuilt binary):
+
+```bash
+npm install -g yourturn
+```
+
+With Cargo (builds from source, needs Rust; on Linux also `libasound2-dev`):
+
+```bash
+cargo install yourturn
+```
+
+Then connect your agents:
+
+```bash
+yourturn install claude     # Claude Code
+yourturn install codex      # Codex
+```
+
+**Codex only:** Codex runs a hook after you approve it. Type `/hooks` in the Codex CLI, or open Settings > Hooks in the Codex app, and trust the three yourturn hooks.
+
+Check that it works:
+
+```bash
+yourturn test
+```
+
+You should hear two rising notes and see a notification.
+
+> Use `npm install -g`, not `npx`. The hooks point at the installed binary, and the `npx` cache is temporary. If you switch Node versions with nvm, fnm or volta, the global folder moves: run `yourturn install <agent>` again.
+
+## Choose your sounds
+
+```bash
+yourturn sound done ~/Music/victory.mp3      # one file
+yourturn sound done ~/Music/done-songs       # a folder: random pick
+yourturn sound attention ~/Sounds/hey.wav    # when the agent needs you
+yourturn sound done default                  # back to the built-in chime
+```
+
+A different sound per project:
+
+```bash
+cd ~/code/shop && yourturn sound done ~/Music/shop.mp3 --here
+yourturn sound done ~/Music/blog.mp3 --project ~/code/blog
+```
+
+A project sound applies to that folder and everything inside it. An event the project does not set uses the general sound.
+
+Need sounds? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Sound_effects) and [Freesound](https://freesound.org) have many under free licenses. yourturn ships no audio files; the default is a chime it generates itself.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `yourturn install <agent>` | Add yourturn to an agent's hooks (`claude`, `codex`) |
+| `yourturn uninstall <agent>` | Remove it again |
+| `yourturn sound <event> <path>` | Set a sound. Add `--here` or `--project <folder>` for one project |
+| `yourturn test [event]` | Notify and play, as if an agent in this folder stopped |
+| `yourturn play <file>` | Just play a file |
+| `yourturn stop` | Silence whatever is playing |
+| `yourturn status` | Show settings and recent activity |
+
+Events: `done` (the agent finished) and `attention` (the agent asks for permission or asks you a question).
+
+## Settings
+
+`~/.config/yourturn/config.toml`:
+
+```toml
+volume = 0.8        # 0.0 to 1.0
+max_seconds = 30    # stop a sound after this long; 0 plays to the end
+notify = true       # desktop notification
+sound = true        # play a sound
+
+[sounds]
+done = "/Users/you/Music/victory.mp3"
+attention = "/Users/you/Sounds/hey.wav"
+
+[[project]]
+path = "/Users/you/code/shop"
+done = "/Users/you/Music/shop.mp3"
+```
+
+## How it works
+
+Agents have hook systems: they run a command when something happens. `yourturn install` registers a few hooks:
+
+| Agent event | yourturn does |
+|---|---|
+| The agent stops | plays the `done` sound, notifies |
+| The agent asks for permission or asks a question | plays the `attention` sound, notifies |
+| You send a prompt | silences that session's sound |
+
+The hook command starts a detached player and returns in about 10 ms, so the agent never waits. It prints nothing, because agents may feed a hook's output to the model.
+
+Only one player uses the speakers at a time. A player that finds them busy waits its turn; if the current sound has played for 15 seconds, the next one takes over, so a long song cannot block another agent.
+
+## What install changes on your machine
+
+- **Claude Code:** four entries under `hooks` in `~/.claude/settings.json`.
+- **Codex:** three entries under `hooks` in `~/.codex/hooks.json`.
+
+Everything else in those files is left exactly as it was. Before its first change yourturn writes a backup next to the file (`*.yourturn-backup`). That backup is a full copy, so treat it like the original if your settings hold secrets.
+
+yourturn's own files live in `~/.config/yourturn/` (settings, a log of hook calls, and small state files). It makes no network requests and collects nothing.
+
+## Troubleshooting
+
+`yourturn status` shows the settings, which agents are connected, and the last hook calls. Every call is logged to `~/.config/yourturn/yourturn.log` with the folder the agent reported and which rule chose the sound.
+
+- **No sound from Codex:** trust the hooks (see Install).
+- **It stopped working after a Node upgrade:** run `yourturn install <agent>` again; `yourturn status` tells you when a hook points at a missing file.
+- **Wrong sound for a project:** compare the `cwd` in the log with the project folder you set.
+- **No notification on macOS:** allow notifications for Script Editor in System Settings > Notifications. Installing `terminal-notifier` makes yourturn use that instead.
+
+## Uninstall
+
+```bash
+yourturn uninstall claude
+yourturn uninstall codex
+npm uninstall -g yourturn        # or: cargo uninstall yourturn
+rm -rf ~/.config/yourturn
+```
+
+## Roadmap
+
+- Linux and Windows
+- Gemini CLI and Cursor
+- A menu bar app for the settings
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
