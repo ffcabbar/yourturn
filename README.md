@@ -80,10 +80,7 @@ yourturn sound done glass                    # a sound that comes with your syst
 yourturn sound done default                  # back to the default
 ```
 
-Twelve sounds are built in and work on every machine:
-
-- generated: `chime`, `knock`, `bell`, `ping`, `success`, `arcade`, `alarm`
-- recorded: `lion`, `gong`, `rooster`, `applause`, `scream` (the Wilhelm scream)
+Five sounds are built in and work on every machine: `lion`, `gong`, `rooster`, `applause` and `scream` (the Wilhelm scream).
 
 On macOS you can also use the system sounds by name (Glass, Funk, Hero, Submarine and more). `yourturn sounds` lists everything, and `yourturn play lion` lets you hear one first.
 

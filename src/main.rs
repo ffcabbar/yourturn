@@ -116,7 +116,9 @@ fn run(args: &[&str]) -> Result<(), String> {
             let config = Config::load()?;
             let volume = config.volume.clamp(0.0, 1.0);
             let sound = if !paths::expand_tilde(sound).exists() && audio::is_built_in(sound) {
-                Sound::BuiltIn(audio::built_in(sound).unwrap_or("chime"))
+                Sound::BuiltIn(
+                    audio::built_in(sound).unwrap_or(audio::default_built_in(Event::Done)),
+                )
             } else if !paths::expand_tilde(sound).exists()
                 && let Some(file) = audio::find_system_sound(sound)
             {
@@ -225,7 +227,7 @@ fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), Strin
         (None, "the default".to_string())
     } else if !paths::expand_tilde(path).exists() && audio::is_built_in(path) {
         // One of the sounds yourturn generates itself.
-        (Some(path.to_string()), format!("the built-in '{path}'"))
+        (Some(path.to_string()), format!("the built-in {path}"))
     } else if !paths::expand_tilde(path).exists()
         && let Some(file) = audio::find_system_sound(path)
     {
