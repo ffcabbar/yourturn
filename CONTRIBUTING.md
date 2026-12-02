@@ -57,4 +57,4 @@ The code is meant to be easy to read, also for people new to Rust.
 
 ## Releases
 
-Maintainers release by pushing a `v*` tag. CI builds the binaries and publishes to GitHub Releases, npm and crates.io.
+See [RELEASING.md](RELEASING.md). Only the maintainer can release.
