@@ -1,7 +1,7 @@
 {
   "name": "yourturn",
   "version": "0.1.1",
-  "description": "Your own sound when your AI coding agent stops and it is your turn. Works with Claude Code and Codex.",
+  "description": "Plays a sound when your AI coding agent stops and it is your turn. Works with Claude Code and Codex.",
   "keywords": [
     "claude-code",
     "codex",
