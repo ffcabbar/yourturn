@@ -4,7 +4,7 @@
 
 <h1 align="center">yourturn</h1>
 
-<p align="center"><strong>Your own sound when your AI coding agent stops and it is your turn.</strong></p>
+<p align="center"><strong>Plays a sound when your AI coding agent stops and it is your turn.</strong></p>
 
 <p align="center">
   <a href="https://github.com/ffcabbar/yourturn/actions/workflows/ci.yml"><img src="https://github.com/ffcabbar/yourturn/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
