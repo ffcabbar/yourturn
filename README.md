@@ -49,7 +49,7 @@ Tested on macOS. Linux is untested. Windows is not supported yet.
 
 ## Install
 
-With npm (downloads a prebuilt binary):
+With npm (downloads a prebuilt binary; needs [Node.js](https://nodejs.org) 18 or newer):
 
 ```bash
 npm install -g yourturn
@@ -89,13 +89,19 @@ yourturn sound done ~/Music/victory.mp3      # one file
 yourturn sound done ~/Music/done-songs       # a folder: random pick
 yourturn sound attention ~/Sounds/hey.wav    # when the agent needs you
 yourturn sound done lion                     # a built-in sound
-yourturn sound done glass                    # a sound that comes with your system
+yourturn sound done glass                    # one of your computer's own sounds
 yourturn sound done default                  # back to the default
 ```
 
-Five sounds are built in and work on every machine: `lion`, `gong`, `rooster`, `applause` and `scream` (the Wilhelm scream).
+There are three kinds of sound you can name:
 
-On macOS you can also use the system sounds by name (Glass, Funk, Hero, Submarine and more). `yourturn sounds` lists everything, and `yourturn play lion` lets you hear one first.
+| Kind | Examples | Where it comes from |
+|---|---|---|
+| Built in | `lion`, `gong`, `rooster`, `applause`, `scream` | Ships inside yourturn, works on every machine |
+| System | `glass`, `funk`, `hero`, `submarine` on macOS | Your operating system's own alert sounds; yourturn only plays them |
+| Your own | any path to an mp3, wav, flac, ogg, m4a or aiff | A file on your machine |
+
+`yourturn sounds` lists the built-in and system sounds found on your machine, and `yourturn play lion` lets you hear one first.
 
 A different sound per project:
 
@@ -104,9 +110,17 @@ cd ~/code/shop && yourturn sound done ~/Music/shop.mp3 --here
 yourturn sound done ~/Music/blog.mp3 --project ~/code/blog
 ```
 
-A project sound applies to that folder and everything inside it. An event the project does not set uses the general sound.
+A project sound applies to that folder and everything inside it. An event the project does not set uses the general sound. When several agents finish close together, their sounds play one after another.
 
-### Make your own from any clip
+### Use your own sound
+
+1. Get an audio file: something you recorded, downloaded, or cut from a clip (below).
+2. Point yourturn at it: `yourturn sound done ~/Downloads/my-sound.mp3`
+3. Hear it: `yourturn test`
+
+That is the whole setup. Add `--here` to use it only for the project in the current folder.
+
+### Cut a sound out of any clip
 
 Any mp3 works, so a line from a film, a goal commentary or two seconds of a song can be your "done" sound. With [ffmpeg](https://ffmpeg.org), cut the part you want out of a file you have:
 
