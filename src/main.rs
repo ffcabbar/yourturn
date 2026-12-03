@@ -23,7 +23,7 @@ use event::Event;
 use worker::Job;
 
 const HELP: &str = "\
-yourturn - your own sound when your AI coding agent stops
+yourturn - plays a sound when your AI coding agent stops
 
 USAGE
   yourturn install                       connect every agent found on this machine
