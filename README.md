@@ -13,6 +13,10 @@
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
+## See yourturn in action
+
+https://github.com/user-attachments/assets/a6289f40-0723-4f50-9722-468d9c790058
+
 You give Claude Code or Codex a task, switch to something else, and forget to check back. `yourturn` plays a sound and shows a notification the moment the agent is done or needs you.
 
 Use any sound you like: a short ding, a movie quote, a whole song. Give every project its own sound and you can hear *which* agent finished without looking.
