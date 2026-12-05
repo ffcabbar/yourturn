@@ -9,7 +9,7 @@
 - A `done` call sent from inside a subagent never rings.
 - Every skipped stop is logged with its reason. `yourturn status` shows the `while_working` mode and the `working` sound.
 - Codex is unchanged: its hook payload does not list background tasks. The hook command is the same, so there is no need to run `yourturn install` again.
-- 0.1.1 refuses a whole config file that sets `while_working` or a `working` sound, and its hooks carry on with the defaults: `sound = false`, `notify = false`, the volume and the custom sounds in that file are ignored there. A file that sets neither works with both versions.
+- 0.1.1 refuses a whole config file that sets `while_working` or a `working` sound, and its hooks carry on with the defaults: `sound = false`, `notify = false`, the volume, `max_seconds` and the custom sounds (general and per project) in that file are ignored there. A file that sets neither works with both versions.
 
 ## 0.1.1 (2026-12-02)
 
