@@ -22,8 +22,14 @@ pub struct Config {
     /// Play a sound.
     pub sound: bool,
     /// What to do when the agent stops while its background agents are still
-    /// working. It must stay above `sounds` and `project`: in a TOML file,
-    /// plain values come before tables.
+    /// working. It sits with the other plain settings, above `sounds` and
+    /// `project`, because that is where it goes in a hand-written file: TOML
+    /// reads a plain key written below a `[table]` line as part of that table.
+    ///
+    /// The default is not written to the file. Version 0.1.1 does not know
+    /// this key and refuses a file that has it, so a file saved by someone
+    /// who never changed the setting must stay readable there.
+    #[serde(skip_serializing_if = "WhileWorking::is_default")]
     pub while_working: WhileWorking,
     /// The sounds used everywhere, unless a project says otherwise.
     #[serde(skip_serializing_if = "Sounds::is_empty")]
@@ -48,6 +54,12 @@ pub enum WhileWorking {
 }
 
 impl WhileWorking {
+    /// True for the mode you get without setting anything. The default is
+    /// left out of the saved file (see `Config::while_working`).
+    fn is_default(&self) -> bool {
+        *self == WhileWorking::default()
+    }
+
     /// The word used in the config file, for `yourturn status` and the log.
     pub fn name(self) -> &'static str {
         match self {
@@ -388,8 +400,10 @@ mod tests {
             Some("app-tick.wav".to_string()),
         );
 
-        // `while_working` is a plain value, so it must be written before the
-        // `[sounds]` and `[[project]]` tables, or the file would not load.
+        // A mode that is not the default is written to the file, together
+        // with the `[sounds]` and `[[project]]` tables, and all of it loads
+        // again. (The `toml` crate puts plain values before the tables by
+        // itself when it writes.)
         let text = toml::to_string_pretty(&config).unwrap();
         let loaded: Config = toml::from_str(&text).unwrap();
         assert_eq!(loaded.while_working, WhileWorking::Sound);
@@ -401,6 +415,43 @@ mod tests {
             loaded.sound_for(Event::Working, "/work/app").0,
             Some("app-tick.wav")
         );
+    }
+
+    #[test]
+    fn the_default_while_working_is_not_written() {
+        // Version 0.1.1 refuses a file with a key it does not know. So a
+        // file saved without ever touching `while_working` must not name it.
+        let text = toml::to_string_pretty(&Config::default()).unwrap();
+        assert!(!text.contains("while_working"), "{text}");
+
+        // The same after `yourturn sound done gong`, with and without a
+        // project sound.
+        let mut config = Config::default();
+        config.set_sound(Event::Done, Some("gong".to_string()));
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(!text.contains("while_working"), "{text}");
+        config.set_project_sound("/work/app", Event::Done, Some("lion".to_string()));
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(!text.contains("while_working"), "{text}");
+
+        // A file without the key loads as the default mode.
+        let loaded: Config = toml::from_str(&text).unwrap();
+        assert_eq!(loaded.while_working, WhileWorking::Silent);
+    }
+
+    #[test]
+    fn a_chosen_while_working_is_written_and_read_back() {
+        for mode in [WhileWorking::Sound, WhileWorking::Done] {
+            let config = Config {
+                while_working: mode,
+                ..Config::default()
+            };
+            let text = toml::to_string_pretty(&config).unwrap();
+            let line = format!("while_working = \"{}\"", mode.name());
+            assert!(text.contains(&line), "{text}");
+            let loaded: Config = toml::from_str(&text).unwrap();
+            assert_eq!(loaded.while_working, mode);
+        }
     }
 
     #[test]
