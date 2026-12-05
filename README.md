@@ -147,7 +147,7 @@ Want something else? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Cate
 | `yourturn uninstall [agent]` | Disconnect one agent, or all of them |
 | `yourturn sound <event> <path or name>` | Set a sound. Add `--here` or `--project <folder>` for one project |
 | `yourturn sounds` | List the built-in and system sounds you can use by name |
-| `yourturn test [event]` | Notify and play, as if an agent in this folder stopped |
+| `yourturn test [event]` | Try an event as if it happened in this folder: its sound, and for `done` and `attention` the notification too |
 | `yourturn play <file or name>` | Just play a sound |
 | `yourturn stop` | Silence whatever yourturn is playing |
 | `yourturn status` | Show settings and recent activity |
@@ -175,6 +175,8 @@ path = "/Users/you/code/shop"
 done = "/Users/you/Music/shop.mp3"
 ```
 
+`while_working` goes with the other plain settings at the top of the file, above `[sounds]` and `[[project]]`. Written below one of those lines it is read as part of that table and rejected.
+
 `yourturn sound` rewrites this file, so comments you add to it are not kept. A misspelled setting is reported by `yourturn status`; hooks then carry on with the defaults.
 
 ## While background agents are working
@@ -201,6 +203,7 @@ yourturn sound working gong --here
 Good to know:
 
 - Only background subagents and workflows count. A background shell command does not, and neither do scheduled wakeups. A dev server can run for the whole session, so counting it would keep yourturn silent forever.
+- A `working` sound never waits for the speakers. When another sound is playing it is skipped, so a tick cannot cut off another session's song; the log says when that happened.
 - It needs a Claude Code version that tells hooks about its background tasks (`background_tasks` in the hook payload; checked with 2.1.337). With an older version every stop rings, as before.
 - Codex is unchanged. Its payload has no such field, so every stop counts as your turn.
 - Every stop that was skipped is in the log, with the reason. `yourturn status` shows the last ones.

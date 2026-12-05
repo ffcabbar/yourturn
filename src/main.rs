@@ -35,7 +35,7 @@ USAGE
   yourturn sound <event> <path> --here   use it only for the project in this folder
   yourturn sound <event> <path> --project <folder>
   yourturn sound <event> default         go back to the built-in default sound
-  yourturn test [event]                  notify and play, as if an agent in this folder stopped
+  yourturn test [event]                  try an event, as if it happened in this folder
   yourturn play <file or name>           just play a sound
   yourturn stop                          silence whatever is playing
   yourturn status                        show settings and recent activity

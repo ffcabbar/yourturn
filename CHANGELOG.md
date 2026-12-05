@@ -6,9 +6,10 @@
 - New setting `while_working` in `config.toml`: `"silent"` (the default), `"sound"` (play the new `working` sound, no notification) or `"done"` (ring on every stop, as before).
 - New event `working` with its own sound: `yourturn sound working <path or name>`, with `--here` and `--project` too, and `yourturn test working`. Its default is a short soft tick, generated like the other two defaults.
 - Only background subagents and workflows count as still working. A background shell command (a dev server) and scheduled wakeups do not.
-- A hook call sent from inside a subagent never rings.
+- A `done` call sent from inside a subagent never rings.
 - Every skipped stop is logged with its reason. `yourturn status` shows the `while_working` mode and the `working` sound.
 - Codex is unchanged: its hook payload does not list background tasks. The hook command is the same, so there is no need to run `yourturn install` again.
+- A config file that sets `while_working` or a `working` sound is not understood by 0.1.1, which refuses keys it does not know. A file that sets neither works with both versions.
 
 ## 0.1.1 (2026-12-02)
 
