@@ -142,6 +142,19 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     let project = job.project();
     log::write(&format!("chose {what} ({rule}) for cwd={:?}", job.cwd));
 
+    // A `working` sound only says "not your turn yet". It is not worth
+    // waiting for, and it must never cut off another session's song, which
+    // waiting would do after 15 seconds. So when the speakers are busy it
+    // is skipped. The speakers can still become busy between this check and
+    // the claim below; then the tick waits like any other sound. That is
+    // rare enough to accept, so there is no lock around the two steps.
+    if job.event == Event::Working && speakers::busy() {
+        log::write(&format!(
+            "skipped the working sound for {project:?}: another sound is playing"
+        ));
+        return Ok(());
+    }
+
     // Wait for our turn on the speakers.
     let Some(ticket) = speakers::claim(&job.session, started)? else {
         log::write(&format!(
