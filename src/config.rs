@@ -21,12 +21,41 @@ pub struct Config {
     pub notify: bool,
     /// Play a sound.
     pub sound: bool,
+    /// What to do when the agent stops while its background agents are still
+    /// working. It must stay above `sounds` and `project`: in a TOML file,
+    /// plain values come before tables.
+    pub while_working: WhileWorking,
     /// The sounds used everywhere, unless a project says otherwise.
     #[serde(skip_serializing_if = "Sounds::is_empty")]
     pub sounds: Sounds,
     /// Sounds for specific project folders. Written as `[[project]]` in TOML.
     #[serde(rename = "project", skip_serializing_if = "Vec::is_empty")]
     pub projects: Vec<Project>,
+}
+
+/// What a stop does while the agent's background agents are still working.
+/// In the file it is written in lower case: `while_working = "silent"`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WhileWorking {
+    /// Nothing: no sound, no notification. It is not your turn yet.
+    #[default]
+    Silent,
+    /// Only the short `working` sound. No notification.
+    Sound,
+    /// The `done` sound and the notification, as if the agent had finished.
+    Done,
+}
+
+impl WhileWorking {
+    /// The word used in the config file, for `yourturn status` and the log.
+    pub fn name(self) -> &'static str {
+        match self {
+            WhileWorking::Silent => "silent",
+            WhileWorking::Sound => "sound",
+            WhileWorking::Done => "done",
+        }
+    }
 }
 
 /// A file, or a folder of files, per event.
@@ -39,6 +68,9 @@ pub struct Sounds {
     /// The agent is waiting for a permission or an answer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attention: Option<String>,
+    /// The agent paused; its background agents are still working.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub working: Option<String>,
 }
 
 /// Sounds for one project folder (and everything inside it).
@@ -50,6 +82,8 @@ pub struct Project {
     pub done: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attention: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub working: Option<String>,
 }
 
 impl Project {
@@ -57,6 +91,7 @@ impl Project {
         match event {
             Event::Done => self.done.as_deref(),
             Event::Attention => self.attention.as_deref(),
+            Event::Working => self.working.as_deref(),
             Event::Prompt => None,
         }
     }
@@ -65,12 +100,13 @@ impl Project {
         match event {
             Event::Done => self.done = path,
             Event::Attention => self.attention = path,
+            Event::Working => self.working = path,
             Event::Prompt => {}
         }
     }
 
     fn is_empty(&self) -> bool {
-        self.done.is_none() && self.attention.is_none()
+        self.done.is_none() && self.attention.is_none() && self.working.is_none()
     }
 }
 
@@ -81,6 +117,7 @@ impl Default for Config {
             max_seconds: 30,
             notify: true,
             sound: true,
+            while_working: WhileWorking::default(),
             sounds: Sounds::default(),
             projects: Vec::new(),
         }
@@ -92,6 +129,7 @@ impl Sounds {
         match event {
             Event::Done => self.done.as_deref(),
             Event::Attention => self.attention.as_deref(),
+            Event::Working => self.working.as_deref(),
             Event::Prompt => None,
         }
     }
@@ -100,12 +138,13 @@ impl Sounds {
         match event {
             Event::Done => self.done = path,
             Event::Attention => self.attention = path,
+            Event::Working => self.working = path,
             Event::Prompt => {}
         }
     }
 
     fn is_empty(&self) -> bool {
-        self.done.is_none() && self.attention.is_none()
+        self.done.is_none() && self.attention.is_none() && self.working.is_none()
     }
 }
 
@@ -268,6 +307,129 @@ mod tests {
         assert!(toml::from_str::<Config>("[sounds]\ndon = \"lion\"").is_err());
         let project = "[[project]]\npath = \"/x\"\natention = \"gong\"";
         assert!(toml::from_str::<Config>(project).is_err());
+    }
+
+    #[test]
+    fn while_working_is_silent_unless_set() {
+        assert_eq!(Config::default().while_working, WhileWorking::Silent);
+        let config: Config = toml::from_str("volume = 0.5").unwrap();
+        assert_eq!(config.while_working, WhileWorking::Silent);
+    }
+
+    #[test]
+    fn each_while_working_value_is_understood() {
+        for (text, expected) in [
+            ("silent", WhileWorking::Silent),
+            ("sound", WhileWorking::Sound),
+            ("done", WhileWorking::Done),
+        ] {
+            let config: Config = toml::from_str(&format!("while_working = {text:?}")).unwrap();
+            assert_eq!(config.while_working, expected);
+            // The name shown by `yourturn status` is the word in the file.
+            assert_eq!(expected.name(), text);
+        }
+    }
+
+    #[test]
+    fn a_wrong_while_working_value_is_an_error() {
+        let result: Result<Config, _> = toml::from_str("while_working = \"quiet\"");
+        assert!(result.unwrap_err().to_string().contains("quiet"));
+        // Upper case is not accepted either: the file says "silent".
+        assert!(toml::from_str::<Config>("while_working = \"Silent\"").is_err());
+        assert!(toml::from_str::<Config>("while_working = true").is_err());
+    }
+
+    #[test]
+    fn a_misspelled_while_working_key_is_an_error() {
+        let result: Result<Config, _> = toml::from_str("while_workin = \"sound\"");
+        assert!(result.unwrap_err().to_string().contains("while_workin"));
+    }
+
+    #[test]
+    fn project_working_sound_beats_general_working_sound() {
+        let config: Config = toml::from_str(
+            r#"
+            [sounds]
+            working = "general-tick.wav"
+
+            [[project]]
+            path = "/work/app"
+            working = "app-tick.wav"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(
+            config.sound_for(Event::Working, "/work/app/src").0,
+            Some("app-tick.wav")
+        );
+        assert_eq!(
+            config.sound_for(Event::Working, "/elsewhere").0,
+            Some("general-tick.wav")
+        );
+        // A `working` sound says nothing about the other events.
+        assert_eq!(config.sound_for(Event::Done, "/work/app").0, None);
+    }
+
+    #[test]
+    fn no_working_sound_set_means_the_default() {
+        assert_eq!(config().sound_for(Event::Working, "/work/app").0, None);
+    }
+
+    #[test]
+    fn saving_and_loading_keeps_the_working_settings() {
+        let mut config = Config {
+            while_working: WhileWorking::Sound,
+            ..Config::default()
+        };
+        config.set_sound(Event::Working, Some("tick.wav".to_string()));
+        config.set_project_sound(
+            "/work/app",
+            Event::Working,
+            Some("app-tick.wav".to_string()),
+        );
+
+        // `while_working` is a plain value, so it must be written before the
+        // `[sounds]` and `[[project]]` tables, or the file would not load.
+        let text = toml::to_string_pretty(&config).unwrap();
+        let loaded: Config = toml::from_str(&text).unwrap();
+        assert_eq!(loaded.while_working, WhileWorking::Sound);
+        assert_eq!(
+            loaded.sound_for(Event::Working, "/elsewhere").0,
+            Some("tick.wav")
+        );
+        assert_eq!(
+            loaded.sound_for(Event::Working, "/work/app").0,
+            Some("app-tick.wav")
+        );
+    }
+
+    #[test]
+    fn a_general_working_sound_alone_is_still_written() {
+        let mut config = Config::default();
+        config.set_sound(Event::Working, Some("tick.wav".to_string()));
+        let text = toml::to_string_pretty(&config).unwrap();
+        assert!(text.contains("[sounds]"), "{text}");
+        let loaded: Config = toml::from_str(&text).unwrap();
+        assert_eq!(loaded.sounds.get(Event::Working), Some("tick.wav"));
+    }
+
+    #[test]
+    fn a_project_with_only_a_working_sound_is_kept() {
+        let mut config = Config::default();
+        config.set_project_sound("/work/app", Event::Working, Some("tick.wav".to_string()));
+        assert_eq!(config.projects.len(), 1);
+
+        // Clearing another event must not drop the project either.
+        config.set_project_sound("/work/app", Event::Done, None);
+        assert_eq!(config.projects.len(), 1);
+        assert_eq!(
+            config.sound_for(Event::Working, "/work/app").0,
+            Some("tick.wav")
+        );
+
+        // With its last sound cleared, the project has nothing left to say.
+        config.set_project_sound("/work/app", Event::Working, None);
+        assert!(config.projects.is_empty());
     }
 
     #[test]
