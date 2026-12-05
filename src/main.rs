@@ -339,12 +339,16 @@ fn status() -> Result<(), String> {
     let config = Config::load()?;
     let describe = |path: Option<&str>| path.unwrap_or("built-in (default)").to_string();
 
-    println!("Config      {}", paths::config_file().display());
-    println!("  sound     {}", if config.sound { "on" } else { "off" });
-    println!("  notify    {}", if config.notify { "on" } else { "off" });
-    println!("  volume    {}", config.volume);
+    let on_or_off = |on: bool| if on { "on" } else { "off" };
+
+    // Every label is padded to the same width, so the values line up. The
+    // longest label, `while_working`, sets that width.
+    println!("Config          {}", paths::config_file().display());
+    println!("  sound         {}", on_or_off(config.sound));
+    println!("  notify        {}", on_or_off(config.notify));
+    println!("  volume        {}", config.volume);
     println!(
-        "  max       {}",
+        "  max           {}",
         match config.max_seconds {
             0 => "play to the end".to_string(),
             seconds => format!("{seconds} seconds"),
@@ -360,22 +364,17 @@ fn status() -> Result<(), String> {
             WhileWorking::Done => "rings like any other stop",
         }
     );
-    println!("  done      {}", describe(config.sounds.get(Event::Done)));
-    println!(
-        "  attention {}",
-        describe(config.sounds.get(Event::Attention))
-    );
-    println!(
-        "  working   {}",
-        describe(config.sounds.get(Event::Working))
-    );
+    for event in [Event::Done, Event::Attention, Event::Working] {
+        let sound = describe(config.sounds.get(event));
+        println!("  {:<13} {sound}", event.name());
+    }
 
     for project in &config.projects {
         println!();
-        println!("Project     {}", project.path);
+        println!("Project         {}", project.path);
         for event in [Event::Done, Event::Attention, Event::Working] {
             if let Some(path) = project.get(event) {
-                println!("  {:<9} {path}", event.name());
+                println!("  {:<13} {path}", event.name());
             }
         }
     }
@@ -392,7 +391,7 @@ fn status() -> Result<(), String> {
         } else {
             format!("not installed (run: yourturn install {})", agent.name)
         };
-        println!("{:<11} {state}", hook::display_name(agent.name));
+        println!("{:<15} {state}", hook::display_name(agent.name));
     }
 
     println!();
