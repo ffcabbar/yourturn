@@ -360,6 +360,22 @@ mod tests {
     }
 
     #[test]
+    fn a_workflow_that_is_not_running_is_finished() {
+        for status in ["completed", "failed", "stopped", "Running", ""] {
+            let tasks = json!([{
+                "id": "workflow-1",
+                "type": "workflow",
+                "status": status,
+                "description": "Review every module"
+            }]);
+            assert_eq!(classify(&stop_payload(tasks)), Stop::Finished, "{status:?}");
+        }
+        // No status at all.
+        let tasks = json!([{ "id": "workflow-1", "type": "workflow" }]);
+        assert_eq!(classify(&stop_payload(tasks)), Stop::Finished);
+    }
+
+    #[test]
     fn scheduled_wakeups_are_ignored() {
         let mut payload = stop_payload(json!([]));
         payload["session_crons"] = json!([{
@@ -405,6 +421,28 @@ mod tests {
         assert_eq!(classify(&payload), Stop::Finished);
         payload["agent_id"] = json!(null);
         assert_eq!(classify(&payload), Stop::Finished);
+    }
+
+    #[test]
+    fn an_agent_id_that_is_not_text_does_not_make_it_a_subagent() {
+        // A real subagent id is text. A number or an object in that place
+        // is a shape we do not know, and when in doubt it is your turn.
+        for odd in [
+            json!(7),
+            json!(0),
+            json!({ "id": "agent-1" }),
+            json!(["agent-1"]),
+            json!(true),
+        ] {
+            let mut payload = stop_payload(json!([]));
+            payload["agent_id"] = odd.clone();
+            assert_eq!(classify(&payload), Stop::Finished, "{odd}");
+
+            // It does not hide the background agents either.
+            let mut payload = stop_payload(json!([subagent("agent-1", "running")]));
+            payload["agent_id"] = odd.clone();
+            assert_eq!(classify(&payload), Stop::StillWorking(1), "{odd}");
+        }
     }
 
     // --- still working: an in-between stop -------------------------------
