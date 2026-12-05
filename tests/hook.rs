@@ -10,7 +10,9 @@
 //! * every test has its own `YOURTURN_HOME` folder under the temp folder,
 //! * its `config.toml` turns sound and notifications off,
 //! * the two tests that need sound on first mark the speakers as busy, so
-//!   the `working` sound is skipped before an audio device is opened.
+//!   the `working` sound is skipped before an audio device is opened. That
+//!   holds when the code is right. Their config also sets the volume to
+//!   zero, so the sound stays inaudible when the code is wrong.
 //!
 //! All ids and paths are made up.
 
@@ -30,8 +32,12 @@ const YOURTURN: &str = env!("CARGO_BIN_EXE_yourturn");
 const QUIET: &str = "sound = false\nnotify = false\n";
 
 /// Sound on, and an in-between stop plays the `working` sound. Only used
-/// together with `occupy_speakers`, which keeps it silent.
-const WORKING_SOUND_ON: &str = "sound = true\nnotify = false\nwhile_working = \"sound\"\n";
+/// together with `occupy_speakers`: the busy speakers keep the sound from
+/// playing when the code is right. The volume of zero keeps it inaudible
+/// when the code is wrong, because the detached worker would then really
+/// play it, even after the test has ended.
+const WORKING_SOUND_ON: &str =
+    "sound = true\nvolume = 0.0\nnotify = false\nwhile_working = \"sound\"\n";
 
 // ---------------------------------------------------------------------------
 // Helpers
