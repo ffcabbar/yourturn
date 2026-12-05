@@ -325,6 +325,13 @@ fn test(event: Event) -> Result<(), String> {
     );
     if event == Event::Working {
         println!("A 'working' event only plays its sound; it never notifies.");
+        // The worker skips a `working` sound while another sound is playing
+        // and says so only in the log. Say it here too, or this command
+        // would end with nothing to hear and no reason given.
+        if speakers::busy() {
+            println!("Another sound is playing, so the working sound is skipped.");
+            return Ok(());
+        }
     }
     let job = Job {
         event,
