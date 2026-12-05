@@ -203,7 +203,7 @@ yourturn sound working gong --here
 Good to know:
 
 - Only background subagents and workflows count. A background shell command does not, and neither do scheduled wakeups. A dev server can run for the whole session, so counting it would keep yourturn silent forever.
-- A `working` sound never waits for the speakers. When another sound is playing it is skipped, so a tick cannot cut off another session's song; the log says when that happened.
+- When another sound is playing, the `working` sound is skipped, so it does not interrupt another session's sound. The log says when that happened.
 - It needs a Claude Code version that tells hooks about its background tasks (`background_tasks` in the hook payload; checked with 2.1.337). With an older version every stop rings, as before.
 - Codex is unchanged. Its payload has no such field, so every stop counts as your turn.
 - Every stop that was skipped is in the log, with the reason. `yourturn status` shows the last ones.
@@ -222,7 +222,7 @@ Agents have hook systems: they run a command when something happens. `yourturn i
 
 The hook command starts a detached player and returns in about 10 ms, so the agent never waits. It prints nothing, because agents may feed a hook's output to the model.
 
-Only one player uses the speakers at a time. A player that finds them busy waits its turn; if the current sound has played for 15 seconds, the next one takes over, so a long song cannot block another agent.
+Only one player uses the speakers at a time. A player that finds them busy waits its turn; if the current sound has played for 15 seconds, the next one takes over, so a long song cannot block another agent. The short `working` sound is the exception: it is skipped instead of waiting.
 
 ## What install changes on your machine
 
