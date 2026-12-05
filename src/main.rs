@@ -326,9 +326,10 @@ fn test(event: Event) -> Result<(), String> {
     if event == Event::Working {
         println!("A 'working' event only plays its sound; it never notifies.");
         // In a hook, the worker skips a `working` sound while another sound
-        // is playing, and writes the reason to the log. This command writes
-        // no log line, so it makes the same check first and prints the
-        // reason. Otherwise the user would hear nothing and not know why.
+        // is playing, and writes the reason to the log. Here the same check
+        // is made before the worker runs, so this path writes no log line.
+        // Print the reason instead, or the user would hear nothing and not
+        // know why.
         if speakers::busy() {
             println!("Another sound is playing, so the working sound is skipped.");
             return Ok(());
