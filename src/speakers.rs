@@ -7,6 +7,8 @@
 //!   long as that file still holds its ticket.
 //! * A player that finds the speakers busy waits its turn. If the wait gets
 //!   long, it takes over and the older sound fades out.
+//! * A `working` sound is the exception: it does not wait behind a sound
+//!   that is playing. It is skipped (see `busy`).
 //! * Sending a prompt in a session silences that session's sound, playing or
 //!   still waiting. Other sessions are left alone.
 //!
@@ -73,6 +75,17 @@ pub fn claim(session: &str, since: SystemTime) -> Result<Option<Ticket>, String>
         }
         thread::sleep(POLL);
     }
+}
+
+/// True when another sound owns the speakers right now.
+///
+/// A `now-playing` file left behind by a player that crashed does not count:
+/// nothing is playing then, and the next player may take the speakers. That
+/// needs a way to ask whether a process exists, which only the unix build
+/// has. Elsewhere a leftover file counts as busy until the next `done` or
+/// `attention` sound takes it over.
+pub fn busy() -> bool {
+    current_owner().is_some_and(|owner| process_exists(owner.pid))
 }
 
 impl Ticket {

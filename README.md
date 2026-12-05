@@ -40,6 +40,7 @@ yourturn sound done ~/Music/victory.mp3
 - **A sound per project**: hear which agent finished.
 - **Songs work**: a long track plays in the background and fades out when you send your next prompt. By default a sound stops after 30 seconds; set `max_seconds = 0` to let it play to the end.
 - **Several agents at once**: sounds take turns instead of playing over each other.
+- **Quiet while background agents work**: when Claude Code pauses to wait for its background agents, yourturn waits too and rings when they are finished. New in 0.1.2.
 - **A folder of sounds**: point an event at a folder and it picks one at random.
 - **Desktop notification** with the agent and project name.
 - **One small binary** (under 3 MB). No Python, no `afplay`, no PowerShell, no background service.
@@ -146,12 +147,12 @@ Want something else? [Wikimedia Commons](https://commons.wikimedia.org/wiki/Cate
 | `yourturn uninstall [agent]` | Disconnect one agent, or all of them |
 | `yourturn sound <event> <path or name>` | Set a sound. Add `--here` or `--project <folder>` for one project |
 | `yourturn sounds` | List the built-in and system sounds you can use by name |
-| `yourturn test [event]` | Notify and play, as if an agent in this folder stopped |
+| `yourturn test [event]` | Try an event as if it happened in this folder: its sound, and for `done` and `attention` the notification too |
 | `yourturn play <file or name>` | Just play a sound |
 | `yourturn stop` | Silence whatever yourturn is playing |
 | `yourturn status` | Show settings and recent activity |
 
-Events: `done` (the agent finished) and `attention` (the agent asks for permission or asks you a question).
+Events: `done` (the agent finished), `attention` (the agent asks for permission or asks you a question) and `working` (the agent paused and its background agents are still working; new in 0.1.2, see [below](#while-background-agents-are-working)).
 
 ## Settings
 
@@ -162,17 +163,51 @@ volume = 0.8        # 0.0 to 1.0
 max_seconds = 30    # stop a sound after this long; 0 plays to the end
 notify = true       # desktop notification
 sound = true        # play a sound
+while_working = "silent"   # "silent", "sound" or "done"; 0.1.2 and newer, see below
 
 [sounds]
 done = "/Users/you/Music/victory.mp3"
 attention = "/Users/you/Sounds/hey.wav"
+working = "/Users/you/Sounds/tick.wav"   # 0.1.2 and newer
 
 [[project]]
 path = "/Users/you/code/shop"
 done = "/Users/you/Music/shop.mp3"
 ```
 
+`while_working` goes with the other plain settings at the top of the file, above `[sounds]` and `[[project]]`. Written below one of those lines it is read as part of that table and rejected.
+
 `yourturn sound` rewrites this file, so comments you add to it are not kept. A misspelled setting is reported by `yourturn status`; hooks then carry on with the defaults.
+
+## While background agents are working
+
+New in 0.1.2.
+
+Claude Code can hand work to background agents. It then ends its turn while they are still working, and it wakes up and stops again each time one of them reports back. Every one of those stops used to ring, although it was not your turn yet.
+
+Now yourturn waits. It stays quiet for those in-between stops and rings when the agent stops and no background agent is left running. `while_working` in `config.toml` says what an in-between stop does:
+
+| `while_working` | An in-between stop |
+|---|---|
+| `"silent"` (the default) | does nothing |
+| `"sound"` | plays the `working` sound, a short soft tick. No notification, because it is not your turn |
+| `"done"` | plays the `done` sound and notifies, as every stop did before 0.1.2 |
+
+The `working` sound is set like the others, and `yourturn test working` plays it:
+
+```bash
+yourturn sound working ~/Sounds/tick.wav
+yourturn sound working gong --here
+```
+
+Good to know:
+
+- Only background subagents and workflows count. A background shell command does not, and neither do scheduled wakeups. A dev server can run for the whole session, so counting it would keep yourturn silent forever.
+- When another sound is playing, the `working` sound is skipped, so it does not interrupt another session's sound. The log says when that happened.
+- It needs a Claude Code version that tells hooks about its background tasks (`background_tasks` in the hook payload; checked with 2.1.337). With an older version every stop rings, as before.
+- Codex is unchanged. Its payload has no such field, so every stop counts as your turn.
+- Every stop that was skipped is in the log, with the reason. `yourturn status` shows the last ones.
+- You do not have to run `yourturn install` again.
 
 ## How it works
 
@@ -181,12 +216,13 @@ Agents have hook systems: they run a command when something happens. `yourturn i
 | Agent event | yourturn does |
 |---|---|
 | The agent stops | plays the `done` sound, notifies |
+| The agent stops, but its background agents are still working | nothing, or what `while_working` says (new in 0.1.2) |
 | The agent asks for permission or asks a question | plays the `attention` sound, notifies |
 | You send a prompt | silences that session's sound |
 
 The hook command starts a detached player and returns in about 10 ms, so the agent never waits. It prints nothing, because agents may feed a hook's output to the model.
 
-Only one player uses the speakers at a time. A player that finds them busy waits its turn; if the current sound has played for 15 seconds, the next one takes over, so a long song cannot block another agent.
+Only one player uses the speakers at a time. A player that finds them busy waits its turn; if the current sound has played for 15 seconds, the next one takes over, so a long song cannot block another agent. The short `working` sound is the exception: it is skipped instead of waiting.
 
 ## What install changes on your machine
 
@@ -202,6 +238,7 @@ yourturn's own files live in `~/.config/yourturn/` (settings, a log of hook call
 `yourturn status` shows the settings, which agents are connected, and the last hook calls. Every call is logged to `~/.config/yourturn/yourturn.log` with the folder the agent reported and which rule chose the sound.
 
 - **No sound from Codex:** trust the hooks (see Install).
+- **No sound although Claude Code stopped:** its background agents were still working, so it was not your turn yet. The log line says `skipped: 2 background agents still working`. Set `while_working = "done"` to hear every stop again (0.1.2 and newer).
 - **It stopped working after a Node upgrade:** run `yourturn install <agent>` again; `yourturn status` tells you when a hook points at a missing file.
 - **Wrong sound for a project:** compare the `cwd` in the log with the project folder you set.
 - **A file will not play:** `yourturn sound` tells you when it cannot decode a file. Opus and Apple Lossless are not supported; convert the file to mp3.

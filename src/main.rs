@@ -18,7 +18,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use audio::Sound;
-use config::Config;
+use config::{Config, WhileWorking};
 use event::Event;
 use worker::Job;
 
@@ -34,8 +34,8 @@ USAGE
   yourturn sounds                        list the sounds you can use by name
   yourturn sound <event> <path> --here   use it only for the project in this folder
   yourturn sound <event> <path> --project <folder>
-  yourturn sound <event> default         go back to the built-in chime
-  yourturn test [event]                  notify and play, as if an agent in this folder stopped
+  yourturn sound <event> default         go back to the built-in default sound
+  yourturn test [event]                  try an event, as if it happened in this folder
   yourturn play <file or name>           just play a sound
   yourturn stop                          silence whatever is playing
   yourturn status                        show settings and recent activity
@@ -47,8 +47,11 @@ AGENTS
 EVENTS
   done        the agent finished and it is your turn
   attention   the agent is waiting for a permission or an answer
+  working     the agent paused; its background agents are still working
 
 Settings live in ~/.config/yourturn/config.toml
+  while_working = \"silent\"   a stop while background agents still work does nothing;
+                             \"sound\" plays the working sound, \"done\" rings as before
 ";
 
 fn main() -> ExitCode {
@@ -65,8 +68,14 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["hook", agent, event] => {
             match Event::parse(event) {
+                // No agent sends `working`: the hook itself turns a `done`
+                // into it after reading the payload. Called directly it
+                // would play the tick whatever the payload says, so here it
+                // is as unknown as any other word.
+                Some(Event::Working) | None => {
+                    log::write(&format!("hook {agent}: unknown event '{event}'"))
+                }
                 Some(event) => hook::run(agent, event),
-                None => log::write(&format!("hook {agent}: unknown event '{event}'")),
             }
             return ExitCode::SUCCESS;
         }
@@ -184,7 +193,10 @@ fn parse_event(text: &str) -> Result<Event, String> {
     match Event::parse(text) {
         Some(Event::Done) => Ok(Event::Done),
         Some(Event::Attention) => Ok(Event::Attention),
-        _ => Err(format!("unknown event '{text}' (use: done, attention)")),
+        Some(Event::Working) => Ok(Event::Working),
+        _ => Err(format!(
+            "unknown event '{text}' (use: done, attention, working)"
+        )),
     }
 }
 
@@ -284,6 +296,7 @@ fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), Strin
         (Some(full.clone()), format!("{kind}{full}"))
     };
 
+    let chosen = sound.is_some();
     match project {
         Some(folder) => {
             config.set_project_sound(folder, event, sound);
@@ -294,6 +307,14 @@ fn set_sound(event: &str, path: &str, project: Option<&str>) -> Result<(), Strin
             println!("'{}' now plays {description}", event.name());
         }
     }
+    // Without this hint a newly chosen sound would seem not to work.
+    if event == Event::Working && chosen && config.while_working != WhileWorking::Sound {
+        println!(
+            "It plays only with while_working = \"sound\" in {} (now: \"{}\")",
+            paths::config_file().display(),
+            config.while_working.name()
+        );
+    }
     config.save()
 }
 
@@ -302,6 +323,16 @@ fn test(event: Event) -> Result<(), String> {
         "Sending a '{}' event (Ctrl-C to stop the sound)",
         event.name()
     );
+    if event == Event::Working {
+        println!("A 'working' event only plays its sound; it never notifies.");
+        // The worker skips a `working` sound while another sound is playing
+        // and says so only in the log. Say it here too, or this command
+        // would end with nothing to hear and no reason given.
+        if speakers::busy() {
+            println!("Another sound is playing, so the working sound is skipped.");
+            return Ok(());
+        }
+    }
     let job = Job {
         event,
         agent: "yourturn test".to_string(),
@@ -315,29 +346,42 @@ fn status() -> Result<(), String> {
     let config = Config::load()?;
     let describe = |path: Option<&str>| path.unwrap_or("built-in (default)").to_string();
 
-    println!("Config      {}", paths::config_file().display());
-    println!("  sound     {}", if config.sound { "on" } else { "off" });
-    println!("  notify    {}", if config.notify { "on" } else { "off" });
-    println!("  volume    {}", config.volume);
+    let on_or_off = |on: bool| if on { "on" } else { "off" };
+
+    // Every label is padded to the same width, so the values line up. The
+    // longest label, `while_working`, sets that width.
+    println!("Config          {}", paths::config_file().display());
+    println!("  sound         {}", on_or_off(config.sound));
+    println!("  notify        {}", on_or_off(config.notify));
+    println!("  volume        {}", config.volume);
     println!(
-        "  max       {}",
+        "  max           {}",
         match config.max_seconds {
             0 => "play to the end".to_string(),
             seconds => format!("{seconds} seconds"),
         }
     );
-    println!("  done      {}", describe(config.sounds.get(Event::Done)));
+    // What a stop does while the agent's background agents still work.
     println!(
-        "  attention {}",
-        describe(config.sounds.get(Event::Attention))
+        "  while_working {} ({})",
+        config.while_working.name(),
+        match config.while_working {
+            WhileWorking::Silent => "quiet until the background agents are finished",
+            WhileWorking::Sound => "plays the 'working' sound, no notification",
+            WhileWorking::Done => "rings like any other stop",
+        }
     );
+    for event in [Event::Done, Event::Attention, Event::Working] {
+        let sound = describe(config.sounds.get(event));
+        println!("  {:<13} {sound}", event.name());
+    }
 
     for project in &config.projects {
         println!();
-        println!("Project     {}", project.path);
-        for event in [Event::Done, Event::Attention] {
+        println!("Project         {}", project.path);
+        for event in [Event::Done, Event::Attention, Event::Working] {
             if let Some(path) = project.get(event) {
-                println!("  {:<9} {path}", event.name());
+                println!("  {:<13} {path}", event.name());
             }
         }
     }
@@ -354,7 +398,7 @@ fn status() -> Result<(), String> {
         } else {
             format!("not installed (run: yourturn install {})", agent.name)
         };
-        println!("{:<11} {state}", hook::display_name(agent.name));
+        println!("{:<15} {state}", hook::display_name(agent.name));
     }
 
     println!();
