@@ -68,8 +68,14 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["hook", agent, event] => {
             match Event::parse(event) {
+                // No agent sends `working`: the hook itself turns a `done`
+                // into it after reading the payload. Called directly it
+                // would play the tick whatever the payload says, so here it
+                // is as unknown as any other word.
+                Some(Event::Working) | None => {
+                    log::write(&format!("hook {agent}: unknown event '{event}'"))
+                }
                 Some(event) => hook::run(agent, event),
-                None => log::write(&format!("hook {agent}: unknown event '{event}'")),
             }
             return ExitCode::SUCCESS;
         }
