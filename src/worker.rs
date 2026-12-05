@@ -89,7 +89,7 @@ pub fn run(job: &Job) -> Result<(), String> {
     });
 
     // The notification runs on its own thread so the sound starts right away.
-    let notifier = config.notify.then(|| {
+    let notifier = wants_notification(job.event, &config).then(|| {
         let (title, body) = notification_text(job);
         thread::spawn(move || match notify::send(&title, &body) {
             Ok(how) => log::write(&format!("notified via {how}")),
@@ -107,6 +107,12 @@ pub fn run(job: &Job) -> Result<(), String> {
         let _ = notifier.join();
     }
     played
+}
+
+/// A `working` event never notifies, whatever `notify` says: the agent only
+/// paused, and a "your turn" banner would not be true.
+fn wants_notification(event: Event, config: &Config) -> bool {
+    config.notify && event != Event::Working
 }
 
 fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
@@ -135,6 +141,19 @@ fn play(job: &Job, config: &Config, started: SystemTime) -> Result<(), String> {
     };
     let project = job.project();
     log::write(&format!("chose {what} ({rule}) for cwd={:?}", job.cwd));
+
+    // A `working` sound only says "not your turn yet". It is not worth
+    // waiting for, and it must never cut off another session's song, which
+    // waiting would do after 15 seconds. So when the speakers are busy it
+    // is skipped. The speakers can still become busy between this check and
+    // the claim below; then the tick waits like any other sound. That is
+    // rare enough to accept, so there is no lock around the two steps.
+    if job.event == Event::Working && speakers::busy() {
+        log::write(&format!(
+            "skipped the working sound for {project:?}: another sound is playing"
+        ));
+        return Ok(());
+    }
 
     // Wait for our turn on the speakers.
     let Some(ticket) = speakers::claim(&job.session, started)? else {
@@ -166,7 +185,9 @@ fn notification_text(job: &Job) -> (String, String) {
 
     let title = match job.event {
         Event::Attention => format!("{agent} needs you"),
-        Event::Done | Event::Prompt => format!("{agent} is done"),
+        // `Working` is listed only to make the match complete; `run` never
+        // asks for its text.
+        Event::Done | Event::Working | Event::Prompt => format!("{agent} is done"),
     };
     let body = match (job.event, project.is_empty()) {
         (Event::Attention, true) => "Waiting for your answer.".to_string(),
@@ -186,4 +207,29 @@ fn resolve_file(configured: &str) -> Result<std::path::PathBuf, String> {
     };
     audio::check_playable(&file)?;
     Ok(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_working_event_never_notifies() {
+        let config = Config::default();
+        assert!(config.notify);
+        assert!(wants_notification(Event::Done, &config));
+        assert!(wants_notification(Event::Attention, &config));
+        assert!(!wants_notification(Event::Working, &config));
+    }
+
+    #[test]
+    fn notify_off_silences_every_notification() {
+        let config = Config {
+            notify: false,
+            ..Config::default()
+        };
+        assert!(!wants_notification(Event::Done, &config));
+        assert!(!wants_notification(Event::Attention, &config));
+        assert!(!wants_notification(Event::Working, &config));
+    }
 }
