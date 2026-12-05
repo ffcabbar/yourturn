@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2026-12-06)
 
 - Claude Code sessions with background agents no longer ring on every stop. The agent ends its turn while its background agents are still working, and stops again each time one of them reports back; yourturn rang every time. It now stays quiet until the agent stops with no background agent left running.
 - New setting `while_working` in `config.toml`: `"silent"` (the default), `"sound"` (play the new `working` sound, no notification) or `"done"` (ring on every stop, as before).
@@ -9,7 +9,7 @@
 - A `done` call sent from inside a subagent never rings.
 - Every skipped stop is logged with its reason. `yourturn status` shows the `while_working` mode and the `working` sound.
 - Codex is unchanged: its hook payload does not list background tasks. The hook command is the same, so there is no need to run `yourturn install` again.
-- 0.1.1 refuses a whole config file that sets `while_working` or a `working` sound and carries on with its defaults, so `sound = false`, the volume and the custom sounds in that file are ignored there too. A file that sets neither works with both versions.
+- 0.1.1 refuses a whole config file that sets `while_working` or a `working` sound, and its hooks carry on with the defaults: `sound = false`, `notify = false`, the volume and the custom sounds in that file are ignored there. A file that sets neither works with both versions.
 
 ## 0.1.1 (2026-12-02)
 
